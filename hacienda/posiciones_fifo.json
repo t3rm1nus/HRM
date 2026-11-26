@@ -1207,6 +1207,14 @@
       "timestamp": "2026-11-05T21:25:30.131171",
       "operation_id": "BTCUSDT_2026-11-05T21:25:30.131171_2478866429376",
       "remaining_quantity": 2.9e-05
+    },
+    {
+      "symbol": "BTCUSDT",
+      "quantity": 0.0012130612733423315,
+      "price": 61857.963525,
+      "timestamp": "2026-11-19T22:16:41.951486",
+      "operation_id": "BTCUSDT_2026-11-19T22:16:41.951486_2350039603456",
+      "remaining_quantity": 0.0012130612733423315
     }
   ],
   "ETHUSDT": [
@@ -2241,6 +2249,14 @@
       "timestamp": "2026-11-05T21:25:30.143201",
       "operation_id": "ETHUSDT_2026-11-05T21:25:30.143201_2478875837888",
       "remaining_quantity": 0.001
+    },
+    {
+      "symbol": "ETHUSDT",
+      "quantity": 0.042892682508364074,
+      "price": 1749.4242749999999,
+      "timestamp": "2026-11-19T22:16:41.966486",
+      "operation_id": "ETHUSDT_2026-11-19T22:16:41.966486_2350039611072",
+      "remaining_quantity": 0.042892682508364074
     }
   ]
 }

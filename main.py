@@ -62,6 +62,7 @@ from l2_tactic.tactical_signal_processor import L2TacticProcessor
 from l2_tactic.models import L2State, TacticalSignal
 from l2_tactic.risk_controls.manager import RiskControlManager
 from l1_operational.order_manager import OrderManager
+from l1_operational.execution_gateway import ExecutionGateway
 from l1_operational.binance_client import BinanceClient
 from l1_operational.realtime_loader import RealTimeDataLoader
 from l1_operational.bus_adapter import BusAdapterAsync
@@ -102,6 +103,13 @@ except ImportError:
 
 # 📊 SENTIMENT ANALYSIS
 from sentiment.sentiment_manager import update_sentiment_texts
+
+
+def crear_gateway_de_ejecucion(portfolio_manager, order_manager) -> ExecutionGateway:
+    """Crea el punto único de ejecución de órdenes con los gestores ya inicializados."""
+    gateway = ExecutionGateway(portfolio_manager, order_manager)
+    logger.info("✅ ExecutionGateway creado")
+    return gateway
 
 
 async def main(shutdown_event: Optional[asyncio.Event] = None):
@@ -578,9 +586,11 @@ async def main(shutdown_event: Optional[asyncio.Event] = None):
         logger.info("🔧 Initializing TradingPipelineManager...")
         # Use the already determined mode (no redefinition - fixes bug where mode was always reset to "simulated")
         
+        execution_gateway = crear_gateway_de_ejecucion(portfolio_manager, order_manager)
         trading_pipeline = TradingPipelineManager(
             portfolio_manager=portfolio_manager,
             order_manager=order_manager,
+            execution_gateway=execution_gateway,
             l2_processor=l2_processor,
             position_rotator=position_rotator,
             auto_rebalancer=auto_rebalancer,

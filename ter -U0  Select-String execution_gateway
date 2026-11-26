@@ -1,0 +1,75 @@
+[35mdocs/CONTENT FILES.md[m[36m:[m[32m4350[m[36m:[mFILE: [1;31mexecution_gateway[m.py
+[35mdocs/CONTENT FILES.md[m[36m:[m[32m4382[m[36m:[mclass [1;31mExecutionGateway[m:
+[35mdocs/CONTENT FILES.md[m[36m:[m[32m4700[m[36m:[masync def create_[1;31mexecution_gateway[m(portfolio_manager: PortfolioManager, 
+[35mdocs/CONTENT FILES.md[m[36m:[m[32m4701[m[36m:[m                                 order_manager: OrderManager) -> [1;31mExecutionGateway[m:
+[35mdocs/CONTENT FILES.md[m[36m:[m[32m4703[m[36m:[m    gateway = [1;31mExecutionGateway[m(portfolio_manager, order_manager)
+[35mdocs/DIRECTORY STRUCTURE.md[m[36m:[m[32m8[m[36m:[m    ├── [1;31mexecution_gateway[m.py
+[35mdocs/INFORME FASE 0.md[m[36m:[m[32m33[m[36m:[m[1;31mExecutionGateway[m	Pendiente
+[35mdocs/INFORME FASE 0.md[m[36m:[m[32m489[m[36m:[m14. Validadores, riesgo y [1;31mExecutionGateway[m
+[35mdocs/INFORME FASE 0.md[m[36m:[m[32m490[m[36m:[mEl proyecto menciona componentes como validadores de órdenes, gestores de riesgo y [1;31mExecutionGateway[m.
+[35mdocs/INFORME FASE 0.md[m[36m:[m[32m499[m[36m:[m- Si [1;31mExecutionGateway[m es realmente el punto único de ejecución.
+[35mdocs/INFORME FASE 0.md[m[36m:[m[32m655[m[36m:[mF0-13	Bloqueante	[1;31mExecutionGateway[m y controles de riesgo sin auditoría completa	l1_operational/, módulos de riesgo	No verificado
+[35mdocs/INFORME FASE 0.md[m[36m:[m[32m671[m[36m:[m9. Auditar validadores, controles de riesgo y [1;31mExecutionGateway[m.
+[35mdocs/INFORME FASE 0.md[m[36m:[m[32m759[m[36m:[mMedia	[1;31mExecutionGateway[m	Tiene errores de importación y construcción.
+[35mdocs/INFORME FASE 0.md[m[36m:[m[32m831[m[36m:[mF0-08. [1;31mExecutionGateway[m
+[35mdocs/INFORME FASE 0.md[m[36m:[m[32m832[m[36m:[mEn [1;31mexecution_gateway[m.py:
+[35mdocs/INFORME_FASE_1.md[m[36m:[m[32m24[m[36m:[m- 58 con `%s`/`%d`/`%.2f` pasan a placeholders `{}` (`bootstrap.py`, `runtime_loop.py`, `[1;31mexecution_gateway[m.py`, `risk_guard.py`, `order_executors.py`, `trading_pipeline_manager.py`, `binance_client.py`, etc.). Se usa `{}` sin formato numérico a propósito: con loguru, `{:.2f}` y llaves literales **lanzan excepción** en la llamada de log, y estas están dentro del bucle de trading. Contrapartida: los decimales ya no se redondean.
+[35mdocs/REPO SUMMARY.md[m[36m:[m[32m8[m[36m:[m    ├── [1;31mexecution_gateway[m.py
+[35mdocs/REPO SUMMARY.md[m[36m:[m[32m2555[m[36m:[mFILE: [1;31mexecution_gateway[m.py
+[35mdocs/REPO SUMMARY.md[m[36m:[m[32m2587[m[36m:[mclass [1;31mExecutionGateway[m:
+[35mdocs/REPO SUMMARY.md[m[36m:[m[32m2905[m[36m:[masync def create_[1;31mexecution_gateway[m(portfolio_manager: PortfolioManager, 
+[35mdocs/REPO SUMMARY.md[m[36m:[m[32m2906[m[36m:[m                                 order_manager: OrderManager) -> [1;31mExecutionGateway[m:
+[35mdocs/REPO SUMMARY.md[m[36m:[m[32m2908[m[36m:[m    gateway = [1;31mExecutionGateway[m(portfolio_manager, order_manager)
+[35ml1_operational/execution_gateway.py[m[36m:[m[32m23[m[36m:[mclass [1;31mExecutionGateway[m:
+[35ml1_operational/execution_gateway.py[m[36m:[m[32m477[m[36m:[masync def create_[1;31mexecution_gateway[m(
+[35ml1_operational/execution_gateway.py[m[36m:[m[32m480[m[36m:[m) -> [1;31mExecutionGateway[m:
+[35ml1_operational/execution_gateway.py[m[36m:[m[32m483[m[36m:[m    gateway = [1;31mExecutionGateway[m(
+[35ml1_operational/order_executors.py[m[36m:[m[32m30[m[36m:[m    La actualización de métricas corresponde al [1;31mExecutionGateway[m.
+[35ml1_operational/order_executors.py[m[36m:[m[32m243[m[36m:[m        exclusivamente al [1;31mExecutionGateway[m.
+[35ml1_operational/order_validators.py[m[36m:[m[32m483[m[36m:[m        Mantiene el contrato esperado por [1;31mExecutionGateway[m:
+[35ml1_operational/order_validators.py[m[36m:[m[32m522[m[36m:[m# Compatibilidad con [1;31mExecutionGateway[m y módulos antiguos.
+[35mlimpia.py[m[36m:[m[32m29[m[36m:[m    "[1;31mexecution_gateway[m": "l1_operational.[1;31mexecution_gateway[m",
+[35msystem/runtime_loop.py[m[36m:[m[32m3[m[36m:[m"""Bucle principal de HRM con ejecución centralizada en [1;31mExecutionGateway[m."""
+[35msystem/runtime_loop.py[m[36m:[m[32m34[m[36m:[m        self.[1;31mexecution_gateway[m = None
+[35msystem/runtime_loop.py[m[36m:[m[32m163[m[36m:[m        """Ejecuta órdenes solo por [1;31mExecutionGateway[m; nunca usa fallback."""
+[35msystem/runtime_loop.py[m[36m:[m[32m166[m[36m:[m        gateway = self.[1;31mexecution_gateway[m
+[35msystem/runtime_loop.py[m[36m:[m[32m168[m[36m:[m            raise RuntimeError("[1;31mExecutionGateway[m no conectado: ejecución bloqueada para no saltarse validación y riesgo")
+[35msystem/runtime_loop.py[m[36m:[m[32m171[m[36m:[m        logger.info("💰 [1;31mExecutionGateway[m ejecutó {} órdenes", ejecutadas)
+[35msystem/runtime_loop.py[m[36m:[m[32m238[m[36m:[m    [1;31mexecution_gateway[m: Any,
+[35msystem/runtime_loop.py[m[36m:[m[32m241[m[36m:[m    if [1;31mexecution_gateway[m is None or not callable(
+[35msystem/runtime_loop.py[m[36m:[m[32m242[m[36m:[m        getattr([1;31mexecution_gateway[m, "execute_orders", None)
+[35msystem/runtime_loop.py[m[36m:[m[32m245[m[36m:[m            "[1;31mExecutionGateway[m obligatorio: se bloquea el arranque "
+[35msystem/runtime_loop.py[m[36m:[m[32m253[m[36m:[m    runtime_loop.[1;31mexecution_gateway[m = [1;31mexecution_gateway[m
+[35msystem/shutdown_manager.py[m[36m:[m[32m90[m[36m:[m        self.[1;31mexecution_gateway[m = None
+[35msystem/shutdown_manager.py[m[36m:[m[32m174[m[36m:[m            await self._initialize_[1;31mexecution_gateway[m()
+[35msystem/shutdown_manager.py[m[36m:[m[32m491[m[36m:[m    async def _initialize_[1;31mexecution_gateway[m(self) -> None:
+[35msystem/shutdown_manager.py[m[36m:[m[32m493[m[36m:[m        from l1_operational.[1;31mexecution_gateway[m import [1;31mExecutionGateway[m
+[35msystem/shutdown_manager.py[m[36m:[m[32m505[m[36m:[m        self.[1;31mexecution_gateway[m = [1;31mExecutionGateway[m(
+[35msystem/shutdown_manager.py[m[36m:[m[32m510[m[36m:[m        self.components["[1;31mexecution_gateway[m"] = (
+[35msystem/shutdown_manager.py[m[36m:[m[32m511[m[36m:[m            self.[1;31mexecution_gateway[m
+[35msystem/shutdown_manager.py[m[36m:[m[32m515[m[36m:[m            "[1;31mexecution_gateway[m",
+[35msystem/shutdown_manager.py[m[36m:[m[32m516[m[36m:[m            self.[1;31mexecution_gateway[m,
+[35msystem/shutdown_manager.py[m[36m:[m[32m520[m[36m:[m            "[1;31mExecutionGateway[m inicializado en PAPER"
+[35msystem/shutdown_manager.py[m[36m:[m[32m538[m[36m:[m        if self.[1;31mexecution_gateway[m is None:
+[35msystem/shutdown_manager.py[m[36m:[m[32m540[m[36m:[m                "No se puede iniciar RuntimeLoop sin [1;31mExecutionGateway[m"
+[35msystem/shutdown_manager.py[m[36m:[m[32m544[m[36m:[m            getattr(self.[1;31mexecution_gateway[m, "execute_orders", None)
+[35msystem/shutdown_manager.py[m[36m:[m[32m547[m[36m:[m                "[1;31mExecutionGateway[m no implementa execute_orders"
+[35msystem/shutdown_manager.py[m[36m:[m[32m555[m[36m:[m        runtime_loop.[1;31mexecution_gateway[m = self.[1;31mexecution_gateway[m
+[35msystem/shutdown_manager.py[m[36m:[m[32m557[m[36m:[m        if runtime_loop.[1;31mexecution_gateway[m is not self.[1;31mexecution_gateway[m:
+[35msystem/shutdown_manager.py[m[36m:[m[32m559[m[36m:[m                "No se pudo inyectar [1;31mExecutionGateway[m en RuntimeLoop"
+[35msystem/shutdown_manager.py[m[36m:[m[32m565[m[36m:[m            "RuntimeLoop inicializado correctamente con [1;31mExecutionGateway[m PAPER"
+[35msystem/shutdown_manager.py[m[36m:[m[32m676[m[36m:[m    "[1;31mexecution_gateway[m": None,
+[35msystem/shutdown_manager.py[m[36m:[m[32m755[m[36m:[m        "[1;31mexecution_gateway[m",
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m6[m[36m:[men [1;31mExecutionGateway[m.
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m33[m[36m:[m        [1;31mexecution_gateway[m=None,
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m42[m[36m:[m        self.[1;31mexecution_gateway[m = [1;31mexecution_gateway[m
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m252[m[36m:[m        Ejecuta órdenes exclusivamente mediante [1;31mExecutionGateway[m.
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m261[m[36m:[m        if self.[1;31mexecution_gateway[m is None:
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m263[m[36m:[m                "[1;31mExecutionGateway[m no inicializado. "
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m274[m[36m:[m                    "[1;31mExecutionGateway[m no está inicializado"
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m281[m[36m:[m            resultados = await self.[1;31mexecution_gateway[m.execute_orders(
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m287[m[36m:[m                    "[1;31mExecutionGateway[m debe devolver una lista"
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m294[m[36m:[m                "[1;31mExecutionGateway[m ha fallado"
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m610[m[36m:[m        """Procesa rotaciones mediante [1;31mExecutionGateway[m."""
+[35msystem/trading_pipeline_manager.py[m[36m:[m[32m652[m[36m:[m        """Procesa rebalanceos mediante [1;31mExecutionGateway[m."""
+[35mtests/readme.md[m[36m:[m[32m37[m[36m:[mQueda pendiente ampliar la suite tras inspeccionar las interfaces reales de PortfolioManager, OrderManager, validadores, [1;31mExecutionGateway[m, fuentes de mercado, StateCoordinator, API REST, WebSockets, backtesting y frontend.
