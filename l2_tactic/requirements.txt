@@ -1,3 +1,4 @@
-# L2 comparte el manifiesto raíz. scipy, scikit-learn y stable-baselines3 son opcionales.
+# L2 utiliza las dependencias base y opcionales compartidas del proyecto.
+# Ejecutar desde la raíz: pip install -r l2_tactic/requirements.txt
 -r ../requirements.txt
--r ../requirements-opcional.txt
+-r ../requirements/opcional.txt

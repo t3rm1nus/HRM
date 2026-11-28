@@ -1,6 +1,7 @@
-# Dependencias necesarias para ARRANCAR HRM (verificado: sin cualquiera de ellas
-# `import main` falla). Python objetivo: 3.12. Versiones exactas validadas en
-# requirements-lock.txt.
+# Dependencias necesarias para arrancar HRM.
+# Este manifiesto utiliza rangos de versiones; no está fijado a un lock universal.
+# requirements/lock.txt es un registro de un entorno Linux/Python 3.12.3
+# y NO debe utilizarse como lock reproducible para Windows u otros entornos.
 ccxt>=4.4
 python-binance>=1.0.37
 loguru>=0.7
@@ -19,7 +20,7 @@ uvicorn[standard]>=0.29
 websockets>=12.0
 
 # Se importan al cargar main.py (módulos de sentimiento y L2/L3).
-# torch: para GPU instalar la rueda CUDA correspondiente ANTES de este manifiesto.
+# Para GPU, instalar la rueda CUDA adecuada de PyTorch antes de este manifiesto.
 torch>=2.2
 transformers>=4.40
 asyncpraw>=7.7
