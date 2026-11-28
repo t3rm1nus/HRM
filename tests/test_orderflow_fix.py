@@ -28,7 +28,7 @@ from l1_operational.order_flow_capture import (
 )
 
 
-async def test_orderflow():
+async def ejecutar_prueba_orderflow():
     """Prueba el OrderFlowCapture"""
     print("=" * 80)
     print("🧪 TEST ORDERFLOW CAPTURE - Modo POLLING REST API")
@@ -170,5 +170,5 @@ async def test_orderflow():
 
 
 if __name__ == "__main__":
-    success = asyncio.run(test_orderflow())
+    success = asyncio.run(ejecutar_prueba_orderflow())
     sys.exit(0 if success else 1)

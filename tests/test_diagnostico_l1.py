@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 RAIZ_REPOSITORIO = Path(__file__).resolve().parents[1]
-RUTA_DIAGNOSTICO = RAIZ_REPOSITORIO / "test_l1_diagnostic.py"
+RUTA_DIAGNOSTICO = RAIZ_REPOSITORIO / "tests" / "test_l1_diagnostic.py"
 
 
 def cargar_modulo_diagnostico():
