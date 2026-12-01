@@ -1,4 +1,5 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { ALTURA_GRAFICA_REDUCIDA } from '../../dominio/constantes';
 
 export interface DonutProps {
   titulo: string;
@@ -8,7 +9,9 @@ export interface DonutProps {
   theme?: 'light' | 'dark';
 }
 
-export const Donut = ({ titulo, datos, height = 300, theme = 'dark' }: DonutProps) => {
+const PALETA_DONUT = ['#10B981', '#3B82F6', '#F59E0B', '#EF4444'];
+
+export const Donut = ({ titulo, datos, height = ALTURA_GRAFICA_REDUCIDA, theme = 'dark' }: DonutProps) => {
   const colorTexto = theme === 'dark' ? '#F9FAFB' : '#111827';
   return (
     <section className="w-full rounded-md border border-gray-200 p-4">
@@ -18,7 +21,7 @@ export const Donut = ({ titulo, datos, height = 300, theme = 'dark' }: DonutProp
           <PieChart>
             <Pie data={datos} dataKey="valor" nameKey="nombre" innerRadius="55%" outerRadius="82%" paddingAngle={2}>
                {datos.map((dato, indice) => {
-                const colorPredeterminado = ['#10B981', '#3B82F6', '#F59E0B', '#EF4444'][indice % 4] ?? '#64748B';
+                const colorPredeterminado = PALETA_DONUT[indice % PALETA_DONUT.length] ?? '#64748B';
                 return <Cell key={`${dato.nombre}-${indice}`} fill={dato.color ?? colorPredeterminado} />;
               })}
             </Pie>

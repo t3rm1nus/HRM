@@ -6,6 +6,9 @@ const COMPONENTES = [
   { nombre: 'L3', estado: 'degradado' },
 ];
 
+const MAXIMO_LINEAS_LOG = 10000;
+const INTERVALO_NUEVO_EVENTO_MS = 200;
+
 export const PaginaSalud: React.FC = () => {
   const [logs, setLogs] = React.useState<string[]>([]);
   const [pausa, setPausa] = React.useState(false);
@@ -18,9 +21,9 @@ export const PaginaSalud: React.FC = () => {
       if (pausa) return;
       setLogs((prev) => {
         const next = [...prev, `[INFO] ${new Date().toISOString()} evento`];
-        return next.slice(-10000);
+        return next.slice(-MAXIMO_LINEAS_LOG);
       });
-    }, 200);
+    }, INTERVALO_NUEVO_EVENTO_MS);
     return () => clearInterval(interval);
   }, [pausa]);
 

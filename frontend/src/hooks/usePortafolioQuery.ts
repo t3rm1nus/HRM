@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchPortfolio } from '../api/usuarios';
 import { TIEMPO_REFRESCO_PORTFOLIO } from './tiempos';
 
-export const usarPortafolio = (): {
+export const usePortafolio = (): {
   datos: PortfolioRespuesta | undefined;
   error: Error | null;
   isLoading: boolean;

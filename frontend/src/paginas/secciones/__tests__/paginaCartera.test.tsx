@@ -1,12 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PaginaCartera } from '../paginaCartera';
-import { usarPortafolio } from '../../../hooks/usePortafolioQuery';
+import { usePortafolio } from '../../../hooks/usePortafolioQuery';
 
-vi.mock('../../../hooks/usePortafolioQuery', () => ({ usarPortafolio: vi.fn() }));
+vi.mock('../../../hooks/usePortafolioQuery', () => ({ usePortafolio: vi.fn() }));
 
-const simularHook = (valores: Partial<ReturnType<typeof usarPortafolio>>) =>
-  vi.mocked(usarPortafolio).mockReturnValue({
+const simularHook = (valores: Partial<ReturnType<typeof usePortafolio>>) =>
+  vi.mocked(usePortafolio).mockReturnValue({
     datos: undefined,
     error: null,
     isLoading: false,

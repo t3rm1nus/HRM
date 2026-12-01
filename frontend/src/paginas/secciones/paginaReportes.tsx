@@ -1,8 +1,8 @@
 import React from 'react';
-import { usarEtiquetaModo } from '../../hooks/useEtiquetaModo';
+import { useEtiquetaModo } from '../../hooks/useEtiquetaModo';
 
 export const PaginaReportes: React.FC = () => {
-  const etiquetaModo = usarEtiquetaModo();
+  const etiquetaModo = useEtiquetaModo();
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">

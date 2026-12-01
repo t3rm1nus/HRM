@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ALTURA_GRAFICA_COMPACTA } from '../../dominio/constantes';
 
 export interface ComparadorNormalizadoProps {
   btcDatos: { timestamp: string; precio: number }[];
@@ -9,7 +10,7 @@ export interface ComparadorNormalizadoProps {
   tema?: 'light' | 'dark';
 }
 
-export const ComparadorNormalizado = ({ btcDatos, ethDatos, height = 200, tema = 'dark' }: ComparadorNormalizadoProps) => {
+export const ComparadorNormalizado = ({ btcDatos, ethDatos, height = ALTURA_GRAFICA_COMPACTA, tema = 'dark' }: ComparadorNormalizadoProps) => {
   const datos = useMemo(() => {
     const normalizar = (valores: typeof btcDatos) => {
       const base = valores.find((dato) => dato.precio > 0)?.precio;

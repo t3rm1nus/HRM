@@ -18,7 +18,7 @@ export default [
       ecmaVersion: 2020,
       sourceType: 'module',
       parserOptions: {
-        project: './tsconfig.json',
+        project: './tsconfig.eslint.json',
       },
       globals: {
         ...globals.browser,
@@ -32,7 +32,12 @@ export default [
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       'no-unused-vars': 'off',
-      '@typescript-eslint/no-unused-vars': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', {
+        argsIgnorePattern: '^_',
+        varsIgnorePattern: '^_',
+        caughtErrorsIgnorePattern: '^_',
+        ignoreRestSiblings: true,
+      }],
       '@typescript-eslint/explicit-module-boundary-types': 'off',
 
       // Funciones: máximo 25 líneas en lógica, 80 en componentes
@@ -40,7 +45,15 @@ export default [
 
       // Sin números mágicos
       'no-magic-numbers': 'off',
-      '@typescript-eslint/no-magic-numbers': ['error', { ignoreNumericLiteralTypes: true, ignoreEnums: true, ignoreReadonlyClassProperties: true }],
+      // 0, 1, -1, 2 y 100 son valores universales (índices, signo, mitad, porcentaje).
+      // Cualquier otro número debe tener nombre propio.
+      '@typescript-eslint/no-magic-numbers': ['error', {
+        ignore: [0, 1, -1, 2, 100],
+        ignoreArrayIndexes: true,
+        ignoreNumericLiteralTypes: true,
+        ignoreEnums: true,
+        ignoreReadonlyClassProperties: true,
+      }],
 
       // React hooks
       'react-hooks/rules-of-hooks': 'error',
@@ -58,6 +71,9 @@ export default [
   },
   {
     files: ['**/__tests__/**/*.{ts,tsx}', '**/*.test.{ts,tsx}', 'src/test/**/*.{ts,tsx}'],
+    languageOptions: {
+      globals: globals.vitest,
+    },
     rules: {
       'max-lines-per-function': 'off',
       '@typescript-eslint/no-magic-numbers': 'off',

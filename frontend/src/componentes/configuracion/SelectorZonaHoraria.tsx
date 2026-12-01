@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
-import { usarZonaHoraria } from '../../estado/storeZonaHoraria';
+import { useZonaHoraria } from '../../estado/storeZonaHoraria';
 import { ZONA_LOCAL, listarZonas, zonaDelNavegador } from '../../dominio/zonaHoraria';
 
 export const SelectorZonaHoraria: React.FC = () => {
-  const zona = usarZonaHoraria((estado) => estado.zona);
-  const establecerZona = usarZonaHoraria((estado) => estado.establecerZona);
+  const zona = useZonaHoraria((estado) => estado.zona);
+  const establecerZona = useZonaHoraria((estado) => estado.establecerZona);
   const zonas = useMemo(listarZonas, []);
 
   return (

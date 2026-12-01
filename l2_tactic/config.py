@@ -16,6 +16,28 @@ from pathlib import Path
 # Importamos modelos para consistencia tipada
 from .models import PositionSize, RiskMetrics
 
+RAIZ_PROYECTO = Path(__file__).resolve().parent.parent
+DIRECTORIO_MODELOS_L2 = RAIZ_PROYECTO / "models" / "L2"
+ARCHIVOS_MODELOS_L2 = {
+    "gemini": "gemini.zip",
+    "grok": "grok.zip",
+    "gpt": "gpt.zip",
+    "claude": "claude.zip",
+    "deepseek": "deepseek.zip",
+    "kimi": "kimi.zip",
+}
+MODELO_L2_POR_DEFECTO = "claude"
+
+
+def construir_ruta_modelo_l2(clave_modelo: str) -> str:
+    """Devuelve la ruta del modelo L2 relativa a la raíz del proyecto."""
+    return str(DIRECTORIO_MODELOS_L2 / ARCHIVOS_MODELOS_L2[clave_modelo])
+
+
+def construir_modelos_disponibles_l2() -> Dict[str, str]:
+    """Devuelve la ruta de cada modelo L2 disponible, indexada por su clave."""
+    return {clave: construir_ruta_modelo_l2(clave) for clave in ARCHIVOS_MODELOS_L2}
+
 
 @dataclass
 class AIModelConfig:
@@ -23,7 +45,7 @@ class AIModelConfig:
     model_name: str = "modeloL2_multiasset"
     model_params: Dict[str, Any] = field(default_factory=dict)
     signal_horizon_minutes: int = 5
-    model_path: str = "C:/proyectos/HRM/models/L2/claude.zip"  # Path absoluto para PPO SB3
+    model_path: str = construir_ruta_modelo_l2(MODELO_L2_POR_DEFECTO)  # PPO SB3, relativo a la raíz del proyecto
     model_type: str = "stable_baselines3"  # tipo de modelo
     prediction_threshold: float = 0.3
     max_batch_size: int = 100
@@ -33,14 +55,7 @@ class AIModelConfig:
     preprocessing_config: Dict = field(default_factory=dict)
 
     # Modelos disponibles
-    available_models: Dict[str, str] = field(default_factory=lambda: {
-        "gemini": "C:/proyectos/HRM/models/L2/gemini.zip",
-        "grok": "C:/proyectos/HRM/models/L2/grok.zip",
-        "gpt": "C:/proyectos/HRM/models/L2/gpt.zip",
-        "claude": "C:/proyectos/HRM/models/L2/claude.zip",
-        "deepseek": "C:/proyectos/HRM/models/L2/deepseek.zip",
-        "kimi": "C:/proyectos/HRM/models/L2/kimi.zip"
-    })
+    available_models: Dict[str, str] = field(default_factory=construir_modelos_disponibles_l2)
 
     def switch_model(self, model_key: str) -> bool:
         """Cambia el modelo activo por uno de los disponibles"""

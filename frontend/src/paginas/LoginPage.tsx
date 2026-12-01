@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BotónPrimario, Header } from '../componentes';
+import { BotonPrimario, Header } from '../componentes';
 import { RUTAS } from '../constantes';
 
 const LoginPage: React.FC = () => {
@@ -19,7 +19,7 @@ const LoginPage: React.FC = () => {
       const api = await import('../api/usuarios');
       await api.fetchHealth();
       navigate(RUTAS.INICIO);
-    } catch (err) {
+    } catch {
       setError('Credenciales incorrectas. Intente con admin@hrm.local / admin123');
     } finally {
       setEsperando(false);
@@ -62,7 +62,7 @@ const LoginPage: React.FC = () => {
               />
             </div>
             {error && <p className="text-sm text-red-600">{error}</p>}
-            <BotónPrimario
+            <BotonPrimario
               tipo="primary"
               onClick={() => {}}
               children={esperando ? 'Ingresando...' : 'Ingresar'}

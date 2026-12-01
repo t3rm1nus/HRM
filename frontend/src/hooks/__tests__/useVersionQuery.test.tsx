@@ -1,14 +1,14 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { crearEnvolvedorConsultas } from '../../test/envolvedorConsultas';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { usarVersion } from '../useVersionQuery';
+import { useVersion } from '../useVersionQuery';
 import { fetchVersion } from '../../api/usuarios';
 
 vi.mock('../../api/usuarios', () => ({
   fetchVersion: vi.fn(),
 }));
 
-describe('usarVersion', () => {
+describe('useVersion', () => {
   const mockFetchVersion = vi.mocked(fetchVersion);
 
   beforeEach(() => {
@@ -28,7 +28,7 @@ describe('usarVersion', () => {
     };
     mockFetchVersion.mockResolvedValue(mockDatos);
 
-    const { result } = renderHook(() => usarVersion(), { wrapper: crearEnvolvedorConsultas() });
+    const { result } = renderHook(() => useVersion(), { wrapper: crearEnvolvedorConsultas() });
 
     expect(result.current.isLoading).toBe(true);
 
@@ -44,7 +44,7 @@ describe('usarVersion', () => {
     const errorMessage = 'No se pudo obtener la versión';
     mockFetchVersion.mockRejectedValue(new Error(errorMessage));
 
-    const { result } = renderHook(() => usarVersion(), { wrapper: crearEnvolvedorConsultas() });
+    const { result } = renderHook(() => useVersion(), { wrapper: crearEnvolvedorConsultas() });
 
     expect(result.current.isLoading).toBe(true);
 
@@ -64,7 +64,7 @@ describe('usarVersion', () => {
     };
     mockFetchVersion.mockResolvedValue(mockDatos);
 
-    const { result, rerender } = renderHook(() => usarVersion(), { wrapper: crearEnvolvedorConsultas() });
+    const { result, rerender } = renderHook(() => useVersion(), { wrapper: crearEnvolvedorConsultas() });
 
     await waitFor(() => {
       expect(result.current.datos).toEqual(mockDatos);

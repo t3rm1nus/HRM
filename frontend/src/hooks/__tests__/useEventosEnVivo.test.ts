@@ -1,6 +1,6 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { usarEventosEnVivo, obtenerURLWS } from '../useEventosEnVivo';
+import { useEventosEnVivo, obtenerURLWS } from '../useEventosEnVivo';
 
 const URL_PRUEBA = 'ws://localhost:3001';
 
@@ -39,8 +39,8 @@ class WebSocketSimulado {
   }
 }
 
-const renderizarHookConectado = async (configuracion: Parameters<typeof usarEventosEnVivo>[0]) => {
-  const resultado = renderHook(() => usarEventosEnVivo(configuracion));
+const renderizarHookConectado = async (configuracion: Parameters<typeof useEventosEnVivo>[0]) => {
+  const resultado = renderHook(() => useEventosEnVivo(configuracion));
   await waitFor(() => expect(resultado.result.current.estado).toBe('conectado'));
   return resultado;
 };
@@ -61,7 +61,7 @@ describe('obtenerURLWS', () => {
   });
 });
 
-describe('usarEventosEnVivo', () => {
+describe('useEventosEnVivo', () => {
   beforeEach(() => {
     WebSocketSimulado.instancias = [];
     vi.stubGlobal('WebSocket', WebSocketSimulado);

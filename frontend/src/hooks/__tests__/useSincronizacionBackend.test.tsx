@@ -1,16 +1,16 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { crearEnvolvedorConsultas } from '../../test/envolvedorConsultas';
-import { traducirModoDelBackend, usarSincronizacionBackend } from '../useSincronizacionBackend';
+import { traducirModoDelBackend, useSincronizacionBackend } from '../useSincronizacionBackend';
 import { useModoStore } from '../../estado/storeModo';
 import { fetchStatus } from '../../api/usuarios';
 
 vi.mock('../../api/usuarios', () => ({ fetchStatus: vi.fn() }));
 
 const renderizarSincronizacion = () =>
-  renderHook(() => usarSincronizacionBackend(), { wrapper: crearEnvolvedorConsultas() });
+  renderHook(() => useSincronizacionBackend(), { wrapper: crearEnvolvedorConsultas() });
 
-describe('usarSincronizacionBackend', () => {
+describe('useSincronizacionBackend', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useModoStore.setState({ estadoConexion: 'pendiente', cicloCount: 0, modoConfirmado: false });

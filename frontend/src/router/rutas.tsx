@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Sidebar } from '../componentes/sidebar';
 import { Navbar } from '../componentes/navbar';
 import { RUTAS } from '../constantes/constantes';
-import { usarSincronizacionBackend } from '../hooks/useSincronizacionBackend';
+import { useSincronizacionBackend } from '../hooks/useSincronizacionBackend';
 
 const Inicio = lazy(() =>
   import('../paginas/secciones/paginaInicio').then((modulo) => ({ default: modulo.PaginaInicial })),
@@ -55,7 +55,7 @@ const NotFound = lazy(() =>
 );
 
 export const AppRouter: React.FC = () => {
-  usarSincronizacionBackend();
+  useSincronizacionBackend();
   return (
   <BrowserRouter>
     <div className="flex min-h-screen bg-gray-100">

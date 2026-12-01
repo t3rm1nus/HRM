@@ -1,4 +1,4 @@
-import { TipoOperacion, EstadoOperacion } from '../dominio/tipos';
+import type { TipoOperacion, EstadoOperacion } from '../dominio/tipos';
 
 export interface Usuario {
   id: string;

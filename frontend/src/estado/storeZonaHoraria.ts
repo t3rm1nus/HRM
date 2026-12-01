@@ -7,7 +7,7 @@ interface EstadoZonaHoraria {
   establecerZona: (zona: PreferenciaZona) => void;
 }
 
-export const usarZonaHoraria = create<EstadoZonaHoraria>()(
+export const useZonaHoraria = create<EstadoZonaHoraria>()(
   persist(
     (set) => ({
       zona: ZONA_LOCAL,

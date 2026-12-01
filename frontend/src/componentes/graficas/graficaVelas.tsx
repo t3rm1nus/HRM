@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { CandlestickSeries, ColorType, createChart, HistogramSeries, TickMarkType, type Time, type UTCTimestamp } from 'lightweight-charts';
 import { ZONA_LOCAL, formatearFechaHora, formatearMarcaEje, type PreferenciaZona, type TipoMarca } from '../../dominio/zonaHoraria';
+import { ALTURA_GRAFICA_PREDETERMINADA, MILISEGUNDOS_POR_SEGUNDO } from '../../dominio/constantes';
 
 export interface GraficaVelasProps {
   simbolo: string;
@@ -27,10 +28,10 @@ const segundosDe = (tiempo: Time): number => (typeof tiempo === 'number' ? tiemp
 function convertirTiempo(timestamp: string): UTCTimestamp {
   const milisegundos = new Date(timestamp).getTime();
   if (!Number.isFinite(milisegundos)) throw new Error(`Timestamp de vela no válido: ${timestamp}`);
-  return Math.floor(milisegundos / 1000) as UTCTimestamp;
+  return Math.floor(milisegundos / MILISEGUNDOS_POR_SEGUNDO) as UTCTimestamp;
 }
 
-export const GraficaVelas = ({ simbolo, candles, width, height = 400, theme = 'dark', showVolume = true, onPriceChange, zonaHoraria = ZONA_LOCAL }: GraficaVelasProps) => {
+export const GraficaVelas = ({ simbolo, candles, width, height = ALTURA_GRAFICA_PREDETERMINADA, theme = 'dark', showVolume = true, onPriceChange, zonaHoraria = ZONA_LOCAL }: GraficaVelasProps) => {
   const contenedorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -83,7 +84,7 @@ export const GraficaVelas = ({ simbolo, candles, width, height = 400, theme = 'd
       grafica.subscribeCrosshairMove((evento) => {
         const punto = evento.seriesData.get(velas);
         if (punto && 'close' in punto && typeof evento.time === 'number') {
-          onPriceChange(punto.close, new Date(evento.time * 1000).toISOString());
+          onPriceChange(punto.close, new Date(evento.time * MILISEGUNDOS_POR_SEGUNDO).toISOString());
         }
       });
     }

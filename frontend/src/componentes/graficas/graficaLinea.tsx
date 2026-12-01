@@ -1,4 +1,5 @@
 import { Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ALTURA_GRAFICA_PREDETERMINADA } from '../../dominio/constantes';
 
 export interface GraficaLineaProps {
   titulo: string;
@@ -11,7 +12,7 @@ export interface GraficaLineaProps {
   onPointClick?: (valor: number, timestamp: string) => void;
 }
 
-export const GraficaLinea = ({ titulo, datos, height = 400, theme = 'dark', showGrid = true, onPointClick }: GraficaLineaProps) => {
+export const GraficaLinea = ({ titulo, datos, height = ALTURA_GRAFICA_PREDETERMINADA, theme = 'dark', showGrid = true, onPointClick }: GraficaLineaProps) => {
   const colorTexto = theme === 'dark' ? '#F9FAFB' : '#111827';
   return (
     <section className="w-full rounded-md border border-gray-200 p-4">

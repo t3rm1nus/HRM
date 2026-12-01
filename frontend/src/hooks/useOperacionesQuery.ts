@@ -3,7 +3,7 @@ import { fetchOperaciones } from '../api/operaciones';
 import type { FiltrosOrdenes, LoteOrdenes } from '../dominio';
 import { TIEMPO_REFRESCO_OPERACIONES } from './tiempos';
 
-export const usarOperaciones = (
+export const useOperaciones = (
   filtros: FiltrosOrdenes,
 ): {
   datos: LoteOrdenes | undefined;

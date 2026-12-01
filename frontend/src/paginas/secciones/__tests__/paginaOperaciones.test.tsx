@@ -1,13 +1,13 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaginaOperaciones, MENSAJE_OPERACIONES_ERROR, MENSAJE_OPERACIONES_SIN_DATOS } from '../paginaOperaciones';
-import { usarOperaciones } from '../../../hooks/useOperacionesQuery';
+import { useOperaciones } from '../../../hooks/useOperacionesQuery';
 import { crearLoteOrdenesMock } from '../../../mocks/ordenesMock';
 
-vi.mock('../../../hooks/useOperacionesQuery', () => ({ usarOperaciones: vi.fn() }));
+vi.mock('../../../hooks/useOperacionesQuery', () => ({ useOperaciones: vi.fn() }));
 
-const simularHook = (valores: Partial<ReturnType<typeof usarOperaciones>>) =>
-  vi.mocked(usarOperaciones).mockReturnValue({
+const simularHook = (valores: Partial<ReturnType<typeof useOperaciones>>) =>
+  vi.mocked(useOperaciones).mockReturnValue({
     datos: undefined,
     error: null,
     isLoading: false,
@@ -56,7 +56,7 @@ describe('PaginaOperaciones', () => {
     simularHook({ datos: loteConPaginas() });
     render(<PaginaOperaciones />);
     fireEvent.click(screen.getByText('Siguiente'));
-    expect(vi.mocked(usarOperaciones)).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 2 }));
+    expect(vi.mocked(useOperaciones)).toHaveBeenLastCalledWith(expect.objectContaining({ pagina: 2 }));
   });
 
   it('filtra por lado volviendo a la primera página', () => {
@@ -64,7 +64,7 @@ describe('PaginaOperaciones', () => {
     render(<PaginaOperaciones />);
     fireEvent.click(screen.getByText('Siguiente'));
     fireEvent.change(screen.getByLabelText('Lado'), { target: { value: 'sell' } });
-    expect(vi.mocked(usarOperaciones)).toHaveBeenLastCalledWith(
+    expect(vi.mocked(useOperaciones)).toHaveBeenLastCalledWith(
       expect.objectContaining({ pagina: 1, lado: 'sell' }),
     );
   });
@@ -74,7 +74,7 @@ describe('PaginaOperaciones', () => {
     render(<PaginaOperaciones />);
     fireEvent.change(screen.getByLabelText('Símbolo'), { target: { value: 'ETHUSDT' } });
     fireEvent.click(screen.getByText('Filtrar'));
-    expect(vi.mocked(usarOperaciones)).toHaveBeenLastCalledWith(
+    expect(vi.mocked(useOperaciones)).toHaveBeenLastCalledWith(
       expect.objectContaining({ simbolo: 'ETHUSDT' }),
     );
   });

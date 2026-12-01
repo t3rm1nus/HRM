@@ -1,10 +1,11 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 import {
   esquemaError,
   APIS,
   CODIGOS_ESTADO_API,
   type HeadersRespuesta,
 } from '../dominio';
+import { TIEMPO_ESPERA_PETICION_MS, CODIGO_HTTP_TIEMPO_AGOTADO, CODIGO_HTTP_RESPUESTA_INVALIDA } from '../dominio/constantes';
 
 export class ErrorApi extends Error {
   constructor(
@@ -46,7 +47,7 @@ export const crearConfigApi = (config: Partial<ConfigApi> = {}): ConfigApi => ({
   baseURL: config.baseURL ?? APIS.API_BASE,
   authToken: config.authToken ?? null,
   headers: { 'content-type': 'application/json', ...config.headers },
-  timeout: config.timeout ?? 30_000,
+  timeout: config.timeout ?? TIEMPO_ESPERA_PETICION_MS,
 });
 
 const obtenerToken = (tokenConfigurado: string | null): string | null => {
@@ -64,7 +65,7 @@ const obtenerCabeceras = (cabeceras: Headers): HeadersRespuesta => ({
 const convertirError = (error: unknown): ErrorApi => {
   if (error instanceof ErrorApi) return error;
   if (error instanceof DOMException && error.name === 'AbortError') {
-    return new ErrorApi('La petición ha superado el tiempo límite', 408, 'TIMEOUT');
+    return new ErrorApi('La petición ha superado el tiempo límite', CODIGO_HTTP_TIEMPO_AGOTADO, 'TIMEOUT');
   }
   if (error instanceof Error) {
     return new ErrorApi(error.message || 'Error de red', CODIGOS_ESTADO_API.SERVER_ERROR, 'RED');
@@ -105,7 +106,7 @@ const analizarRespuesta = async <T>(
       (acumulado[campo] ??= []).push(incidencia.message);
       return acumulado;
     }, {});
-    throw new ErrorApi('La respuesta del servidor no cumple el contrato', 502, 'RESPUESTA_INVALIDA', undefined, detalles);
+    throw new ErrorApi('La respuesta del servidor no cumple el contrato', CODIGO_HTTP_RESPUESTA_INVALIDA, 'RESPUESTA_INVALIDA', undefined, detalles);
   }
   return { data: resultado.data, headers: cabeceras };
 };

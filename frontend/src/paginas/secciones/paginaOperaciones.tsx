@@ -8,7 +8,7 @@ import {
   type FiltrosOrdenes as Filtros,
   type LoteOrdenes,
 } from '../../dominio';
-import { usarOperaciones } from '../../hooks/useOperacionesQuery';
+import { useOperaciones } from '../../hooks/useOperacionesQuery';
 
 export const MENSAJE_OPERACIONES_SIN_DATOS = 'No hay operaciones que mostrar.';
 export const DETALLE_OPERACIONES_SIN_DATOS =
@@ -54,7 +54,7 @@ const ContenidoOperaciones: React.FC<ContenidoOperacionesProps> = ({
 
 export const PaginaOperaciones: React.FC = () => {
   const [filtros, setFiltros] = React.useState<Filtros>(FILTROS_ORDENES_INICIALES);
-  const { datos, error, isLoading, refetch } = usarOperaciones(filtros);
+  const { datos, error, isLoading, refetch } = useOperaciones(filtros);
 
   return (
     <ContenedorPagina>

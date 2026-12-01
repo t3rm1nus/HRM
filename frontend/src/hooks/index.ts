@@ -1,7 +1,7 @@
-export { usarSalud } from './useSaludQuery';
-export { usarEstado } from './useEstadoQuery';
-export { usarPortafolio } from './usePortafolioQuery';
-export { usarVersion } from './useVersionQuery';
-export { usarOperaciones } from './useOperacionesQuery';
-export { usarEventosEnVivo, obtenerURLWS } from './useEventosEnVivo';
+export { useSalud } from './useSaludQuery';
+export { useEstado } from './useEstadoQuery';
+export { usePortafolio } from './usePortafolioQuery';
+export { useVersion } from './useVersionQuery';
+export { useOperaciones } from './useOperacionesQuery';
+export { useEventosEnVivo, obtenerURLWS } from './useEventosEnVivo';
 export * from './tiempos';

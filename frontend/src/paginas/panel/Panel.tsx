@@ -8,6 +8,8 @@ import { SenalesOrdenes } from './SenalesOrdenes';
 import { SemaforoSalud } from './SemaforoSalud';
 import { PAGINAS } from '../../constantes/paginas';
 
+const INTERVALO_ACTUALIZACION_MS = 5000;
+
 export const Panel: React.FC = () => {
   const { modo } = useModoStore();
 
@@ -18,7 +20,7 @@ export const Panel: React.FC = () => {
     // Simular conexión WebSocket cada 5 segundos
     const interval = setInterval(() => {
       setUltimaActualizacion(new Date());
-    }, 5000);
+    }, INTERVALO_ACTUALIZACION_MS);
 
     return () => clearInterval(interval);
   }, []);

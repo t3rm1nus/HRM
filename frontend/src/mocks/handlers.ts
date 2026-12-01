@@ -20,6 +20,11 @@ export const getModoMock = (): 'papel' | 'testnet' | 'live' => {
   return estadoModoActual;
 };
 
+const CICLOS_SIMULADOS_LIVE = 1_000_000;
+const CICLOS_SIMULADOS_TESTNET = 42;
+const CANTIDAD_TRADES_SIMULADOS = 20;
+const INTERVALO_EVENTOS_SIMULADOS_MS = 5000;
+
 // Respuestas dinámicas según el modo
 const getStatusRespuesta = (): { status: 'paused' | 'running'; trading_active: boolean; cycle_count: number; uptime: string; mode: 'paper' | 'live' | 'unknown' } => {
   const esLive = estadoModoActual === 'live';
@@ -29,7 +34,7 @@ const getStatusRespuesta = (): { status: 'paused' | 'running'; trading_active: b
   return {
     status: esPapel ? 'paused' : 'running',
     trading_active: !esPapel,
-    cycle_count: esLive ? 1000000 : esTestnet ? 42 : 0,
+    cycle_count: esLive ? CICLOS_SIMULADOS_LIVE : esTestnet ? CICLOS_SIMULADOS_TESTNET : 0,
     uptime: esLive ? 'sistema en producción' : esTestnet ? 'entorno de pruebas' : 'modo simulación',
     mode: esLive ? 'live' : 'paper',
   };
@@ -58,7 +63,7 @@ export const handlers = [
   }),
 
   http.get('http://localhost:8000/api/trades', () => {
-    const trades = getTradesMock(20);
+    const trades = getTradesMock(CANTIDAD_TRADES_SIMULADOS);
     return HttpResponse.json(trades, { status: 200 });
   }),
 
@@ -112,7 +117,7 @@ export const handlers = [
               clearInterval(interval);
               controller.close();
             }
-          }, 5000);
+          }, INTERVALO_EVENTOS_SIMULADOS_MS);
         },
       }),
       {

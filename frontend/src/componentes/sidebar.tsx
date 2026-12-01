@@ -1,12 +1,12 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useModoStore } from '../estado/storeModo';
-import { usarEtiquetaModo } from '../hooks/useEtiquetaModo';
+import { useEtiquetaModo } from '../hooks/useEtiquetaModo';
 import { PAGINAS } from '../constantes/paginas';
 
 export const Sidebar: React.FC = () => {
   const { modo, modoConfirmado } = useModoStore();
-  const etiquetaModo = usarEtiquetaModo();
+  const etiquetaModo = useEtiquetaModo();
 
   return (
     <aside className="flex h-full flex-col border-r border-gray-200 bg-white">

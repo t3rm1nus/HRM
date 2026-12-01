@@ -10,11 +10,14 @@ export interface GraficaMercadoProps {
   tema?: 'light' | 'dark';
 }
 
+const PERIODO_MEDIA_CORTA = 50;
+const PERIODO_MEDIA_LARGA = 200;
+
 export const GraficaMercado = ({ simbolo, velas, timeframe, capas = {}, tema = 'dark' }: GraficaMercadoProps) => {
   const datos = useMemo(() => {
     const cierres = velas.map((vela) => vela.close);
-    const ma50 = calcularMediaMovil(cierres, 50);
-    const ma200 = calcularMediaMovil(cierres, 200);
+    const ma50 = calcularMediaMovil(cierres, PERIODO_MEDIA_CORTA);
+    const ma200 = calcularMediaMovil(cierres, PERIODO_MEDIA_LARGA);
     return velas.map((vela, indice) => ({ ...vela, ma50: ma50[indice], ma200: ma200[indice] }));
   }, [velas]);
   const colorTexto = tema === 'dark' ? '#F9FAFB' : '#111827';

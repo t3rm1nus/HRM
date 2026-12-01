@@ -1,3 +1,4 @@
+import { ALTURA_GRAFICA_PREDETERMINADA } from '../../dominio/constantes';
 export interface MapaCalorProps {
   titulo: string;
   datos: { x: string; y: string; valor: number }[];
@@ -6,15 +7,33 @@ export interface MapaCalorProps {
   theme?: 'light' | 'dark';
 }
 
+interface ColorRgb {
+  rojo: number;
+  verde: number;
+  azul: number;
+}
+
+const INTENSIDAD_NEUTRA = 0.5;
+const COLOR_VALOR_BAJO: ColorRgb = { rojo: 16, verde: 185, azul: 129 };
+const COLOR_VALOR_ALTO: ColorRgb = { rojo: 239, verde: 68, azul: 68 };
+
+function calcularIntensidad(valor: number, minimo: number, maximo: number): number {
+  return maximo === minimo ? INTENSIDAD_NEUTRA : (valor - minimo) / (maximo - minimo);
+}
+
+function mezclarCanal(canalAlto: number, canalBajo: number, intensidad: number): number {
+  return Math.round(canalAlto * intensidad + canalBajo * (1 - intensidad));
+}
+
 function obtenerColor(valor: number, minimo: number, maximo: number): string {
-  const intensidad = maximo === minimo ? 0.5 : (valor - minimo) / (maximo - minimo);
-  const rojo = Math.round(239 * intensidad + 16 * (1 - intensidad));
-  const verde = Math.round(68 * intensidad + 185 * (1 - intensidad));
-  const azul = Math.round(68 * intensidad + 129 * (1 - intensidad));
+  const intensidad = calcularIntensidad(valor, minimo, maximo);
+  const rojo = mezclarCanal(COLOR_VALOR_ALTO.rojo, COLOR_VALOR_BAJO.rojo, intensidad);
+  const verde = mezclarCanal(COLOR_VALOR_ALTO.verde, COLOR_VALOR_BAJO.verde, intensidad);
+  const azul = mezclarCanal(COLOR_VALOR_ALTO.azul, COLOR_VALOR_BAJO.azul, intensidad);
   return `rgb(${rojo}, ${verde}, ${azul})`;
 }
 
-export const MapaCalor = ({ titulo, datos, height = 400, theme = 'dark' }: MapaCalorProps) => {
+export const MapaCalor = ({ titulo, datos, height = ALTURA_GRAFICA_PREDETERMINADA, theme = 'dark' }: MapaCalorProps) => {
   const ejesX = [...new Set(datos.map((dato) => dato.x))];
   const ejesY = [...new Set(datos.map((dato) => dato.y))];
   const valores = datos.map((dato) => dato.valor).filter(Number.isFinite);

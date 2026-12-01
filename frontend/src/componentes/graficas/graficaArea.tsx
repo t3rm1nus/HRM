@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ALTURA_GRAFICA_PREDETERMINADA } from '../../dominio/constantes';
 
 export interface GraficaAreaProps {
   titulo: string;
@@ -12,7 +13,7 @@ export interface GraficaAreaProps {
   onAreaHover?: (valor: number, timestamp: string) => void;
 }
 
-export const GraficaArea = ({ titulo, datos, height = 400, theme = 'dark', showGrid = true, onAreaHover }: GraficaAreaProps) => {
+export const GraficaArea = ({ titulo, datos, height = ALTURA_GRAFICA_PREDETERMINADA, theme = 'dark', showGrid = true, onAreaHover }: GraficaAreaProps) => {
   const datosOrdenados = useMemo(() => [...datos].sort((a, b) => a.timestamp.localeCompare(b.timestamp)), [datos]);
   const colorTexto = theme === 'dark' ? '#F9FAFB' : '#111827';
   return (

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchHealth } from '../api/usuarios';
 import { TIEMPO_REFRESCO_HEALTH } from './tiempos';
 
-export const usarSalud = (): {
+export const useSalud = (): {
   datos: HealthCheckRespuesta | undefined;
   error: Error | null;
   isLoading: boolean;

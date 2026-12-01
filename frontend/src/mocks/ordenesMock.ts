@@ -56,9 +56,11 @@ const leerNumero = (valor: string | null, porDefecto: number): number => {
 const leerLado = (valor: string | null): LadoFiltrable | null =>
   valor === 'buy' || valor === 'sell' ? valor : null;
 
+const TAMANO_PAGINA_PREDETERMINADO = 50;
+
 export const leerParametrosOrdenes = (url: URL): ParametrosOrdenesMock => ({
   pagina: leerNumero(url.searchParams.get('pagina'), 1),
-  tamano: leerNumero(url.searchParams.get('tamano'), 50),
+  tamano: leerNumero(url.searchParams.get('tamano'), TAMANO_PAGINA_PREDETERMINADO),
   simbolo: url.searchParams.get('simbolo'),
   lado: leerLado(url.searchParams.get('lado')),
 });

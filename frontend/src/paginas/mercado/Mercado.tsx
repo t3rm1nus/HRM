@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { GraficaVelas } from '../../componentes/graficas/graficaVelas';
-import { usarMercado } from '../../hooks/useMercado';
-import { usarZonaHoraria } from '../../estado/storeZonaHoraria';
+import { useMercado } from '../../hooks/useMercado';
+import { useZonaHoraria } from '../../estado/storeZonaHoraria';
 import { formatearFechaHora, type PreferenciaZona } from '../../dominio/zonaHoraria';
 import {
   describirFrescura,
@@ -9,6 +9,7 @@ import {
   type Frescura,
   type Vela,
 } from '../../dominio/mercado';
+import { MILISEGUNDOS_POR_SEGUNDO } from '../../dominio/constantes';
 
 const CLASES_FRESCURA: Record<Frescura, string> = {
   actual: 'border-emerald-300 bg-emerald-50 text-emerald-900',
@@ -31,7 +32,7 @@ const ResumenPrecio: React.FC<{ vela: Vela; obsoleto: boolean; zona: Preferencia
   <p className="text-sm text-slate-700">
     {obsoleto ? 'Último cierre conocido' : 'Último cierre'}:{' '}
     <strong>{formatearPrecio(vela.cierre)} USDT</strong>
-    <span className="ml-2 text-xs text-slate-500">{formatearFechaHora(new Date(vela.instante).getTime() / 1000, zona)}</span>
+    <span className="ml-2 text-xs text-slate-500">{formatearFechaHora(new Date(vela.instante).getTime() / MILISEGUNDOS_POR_SEGUNDO, zona)}</span>
   </p>
 );
 
@@ -54,8 +55,8 @@ const SelectorDeSimbolo: React.FC<{
 
 export const Mercado: React.FC = () => {
   const [simboloElegido, setSimboloElegido] = useState('');
-  const { estado, velas, conexion } = usarMercado(simboloElegido);
-  const zonaHoraria = usarZonaHoraria((almacen) => almacen.zona);
+  const { estado, velas, conexion } = useMercado(simboloElegido);
+  const zonaHoraria = useZonaHoraria((almacen) => almacen.zona);
 
   const simbolos = estado.data?.simbolos ?? [];
   const primerSimbolo = simbolos[0] ?? '';

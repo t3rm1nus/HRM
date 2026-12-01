@@ -1,14 +1,14 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { crearEnvolvedorConsultas } from '../../test/envolvedorConsultas';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { usarPortafolio } from '../usePortafolioQuery';
+import { usePortafolio } from '../usePortafolioQuery';
 import { fetchPortfolio } from '../../api/usuarios';
 
 vi.mock('../../api/usuarios', () => ({
   fetchPortfolio: vi.fn(),
 }));
 
-describe('usarPortafolio', () => {
+describe('usePortafolio', () => {
   const mockFetchPortfolio = vi.mocked(fetchPortfolio);
 
   beforeEach(() => {
@@ -30,7 +30,7 @@ describe('usarPortafolio', () => {
     };
     mockFetchPortfolio.mockResolvedValue(mockDatos);
 
-    const { result } = renderHook(() => usarPortafolio(), { wrapper: crearEnvolvedorConsultas() });
+    const { result } = renderHook(() => usePortafolio(), { wrapper: crearEnvolvedorConsultas() });
 
     expect(result.current.isLoading).toBe(true);
 
@@ -46,7 +46,7 @@ describe('usarPortafolio', () => {
     const errorMessage = 'No se pudo obtener el portafolio';
     mockFetchPortfolio.mockRejectedValue(new Error(errorMessage));
 
-    const { result } = renderHook(() => usarPortafolio(), { wrapper: crearEnvolvedorConsultas() });
+    const { result } = renderHook(() => usePortafolio(), { wrapper: crearEnvolvedorConsultas() });
 
     expect(result.current.isLoading).toBe(true);
 
@@ -68,7 +68,7 @@ describe('usarPortafolio', () => {
     };
     mockFetchPortfolio.mockResolvedValue(mockDatos);
 
-    const { result, rerender } = renderHook(() => usarPortafolio(), { wrapper: crearEnvolvedorConsultas() });
+    const { result, rerender } = renderHook(() => usePortafolio(), { wrapper: crearEnvolvedorConsultas() });
 
     await waitFor(() => {
       expect(result.current.datos).toEqual(mockDatos);

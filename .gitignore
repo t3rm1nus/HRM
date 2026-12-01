@@ -1,8 +1,7 @@
-﻿data/
-models/data/historico.csv
-data/historico.db
 data/
 models/
+data/historico.csv
+data/historico.db
 logs/
 .env
 node_modules/
@@ -45,3 +44,9 @@ coverage/
 *.tsbuildinfo
 .cache/
 temp/
+
+# Volcados y restos de comandos (no pertenecen al repositorio)
+**/log.txt
+*.bak
+/*.zip
+/ter *

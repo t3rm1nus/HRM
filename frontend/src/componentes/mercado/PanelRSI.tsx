@@ -8,6 +8,12 @@ export interface PanelRSIProps {
   tema?: 'light' | 'dark';
 }
 
+const RSI_SOBREVENTA = 30;
+const RSI_NEUTRO = 50;
+const RSI_SOBRECOMPRA = 70;
+const RSI_MINIMO = 0;
+const RSI_MAXIMO = 100;
+
 export const PanelRSI = ({ datosCierres, tema = 'dark' }: PanelRSIProps) => {
   const datos = useMemo(() => {
     const rsi = calcularRsi(datosCierres.map((dato) => dato.cierre));
@@ -22,10 +28,10 @@ export const PanelRSI = ({ datosCierres, tema = 'dark' }: PanelRSIProps) => {
           <LineChart data={datos}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="timestamp" hide />
-            <YAxis domain={[0, 100]} ticks={[0, 30, 50, 70, 100]} tick={{ fill: colorTexto, fontSize: 10 }} />
+            <YAxis domain={[RSI_MINIMO, RSI_MAXIMO]} ticks={[RSI_MINIMO, RSI_SOBREVENTA, RSI_NEUTRO, RSI_SOBRECOMPRA, RSI_MAXIMO]} tick={{ fill: colorTexto, fontSize: 10 }} />
             <Tooltip />
-            <ReferenceLine y={70} stroke="#EF4444" strokeDasharray="4 4" />
-            <ReferenceLine y={30} stroke="#10B981" strokeDasharray="4 4" />
+            <ReferenceLine y={RSI_SOBRECOMPRA} stroke="#EF4444" strokeDasharray="4 4" />
+            <ReferenceLine y={RSI_SOBREVENTA} stroke="#10B981" strokeDasharray="4 4" />
             <Line type="monotone" dataKey="rsi" name="RSI" stroke="#F59E0B" dot={false} connectNulls isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>

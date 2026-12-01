@@ -12,7 +12,21 @@ export function calcularMediaMovil(valores: number[], periodo: number): (number 
   });
 }
 
-export function calcularRsi(valores: number[], periodo = 14): (number | null)[] {
+const PERIODO_RSI_PREDETERMINADO = 14;
+const RSI_NEUTRO = 50;
+const RSI_MAXIMO = 100;
+const RSI_MINIMO = 0;
+const PERIODO_MACD_RAPIDO = 12;
+const PERIODO_MACD_LENTO = 26;
+const PERIODO_MACD_SENAL = 9;
+
+function calcularRsiDesdeMedias(gananciaMedia: number, perdidaMedia: number): number {
+  if (perdidaMedia === 0) return gananciaMedia === 0 ? RSI_NEUTRO : RSI_MAXIMO;
+  if (gananciaMedia === 0) return RSI_MINIMO;
+  return RSI_MAXIMO - RSI_MAXIMO / (1 + gananciaMedia / perdidaMedia);
+}
+
+export function calcularRsi(valores: number[], periodo = PERIODO_RSI_PREDETERMINADO): (number | null)[] {
   const resultado: (number | null)[] = valores.map(() => null);
   if (!Number.isInteger(periodo) || periodo <= 0 || valores.length <= periodo) return resultado;
   let ganancias = 0;
@@ -24,17 +38,17 @@ export function calcularRsi(valores: number[], periodo = 14): (number | null)[] 
   }
   let gananciaMedia = ganancias / periodo;
   let perdidaMedia = perdidas / periodo;
-  resultado[periodo] = perdidaMedia === 0 ? (gananciaMedia === 0 ? 50 : 100) : gananciaMedia === 0 ? 0 : 100 - 100 / (1 + gananciaMedia / perdidaMedia);
+  resultado[periodo] = calcularRsiDesdeMedias(gananciaMedia, perdidaMedia);
   for (let indice = periodo + 1; indice < valores.length; indice += 1) {
     const cambio = (valores[indice] ?? 0) - (valores[indice - 1] ?? 0);
     gananciaMedia = (gananciaMedia * (periodo - 1) + Math.max(cambio, 0)) / periodo;
     perdidaMedia = (perdidaMedia * (periodo - 1) + Math.max(-cambio, 0)) / periodo;
-    resultado[indice] = perdidaMedia === 0 ? (gananciaMedia === 0 ? 50 : 100) : gananciaMedia === 0 ? 0 : 100 - 100 / (1 + gananciaMedia / perdidaMedia);
+    resultado[indice] = calcularRsiDesdeMedias(gananciaMedia, perdidaMedia);
   }
   return resultado;
 }
 
-export function calcularMacd(valores: number[], periodoRapido = 12, periodoLento = 26, periodoSenal = 9) {
+export function calcularMacd(valores: number[], periodoRapido = PERIODO_MACD_RAPIDO, periodoLento = PERIODO_MACD_LENTO, periodoSenal = PERIODO_MACD_SENAL) {
   const periodosValidos = [periodoRapido, periodoLento, periodoSenal].every((periodo) => Number.isInteger(periodo) && periodo > 0) && periodoRapido < periodoLento;
   if (!periodosValidos) {
     const vacio = valores.map(() => null);

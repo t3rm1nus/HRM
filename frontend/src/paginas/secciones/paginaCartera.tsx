@@ -1,7 +1,7 @@
 import React from 'react';
 import { calcularRentabilidad } from '../../dominio/cartera';
 import { EstadoCarga, EstadoError, EstadoVacio } from '../../componentes/ui';
-import { usarPortafolio, type PortfolioRespuesta } from '../../hooks/usePortafolioQuery';
+import { usePortafolio, type PortfolioRespuesta } from '../../hooks/usePortafolioQuery';
 
 const formatearUsdt = (valor: number): string =>
   `${valor.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT`;
@@ -74,7 +74,7 @@ const SeccionesSinFuente: React.FC = () => (
 );
 
 export const PaginaCartera: React.FC = () => {
-  const { datos, error, isLoading, refetch } = usarPortafolio();
+  const { datos, error, isLoading, refetch } = usePortafolio();
 
   if (isLoading) {
     return <ContenedorPagina><EstadoCarga mensaje="Cargando cartera…" animado /></ContenedorPagina>;

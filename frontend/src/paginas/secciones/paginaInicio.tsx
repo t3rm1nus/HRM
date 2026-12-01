@@ -1,9 +1,11 @@
 import React from 'react';
-import { usarEtiquetaModo } from '../../hooks/useEtiquetaModo';
+import { useEtiquetaModo } from '../../hooks/useEtiquetaModo';
 import { PAGINAS } from '../../constantes/paginas';
 
+const PAGINAS_DESTACADAS = 4;
+
 export const PaginaInicial: React.FC = () => {
-  const etiquetaModo = usarEtiquetaModo();
+  const etiquetaModo = useEtiquetaModo();
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8">
@@ -13,7 +15,7 @@ export const PaginaInicial: React.FC = () => {
           Bienvenido al sistema HRM. Modo actual: <span className="font-semibold">{etiquetaModo}</span>
         </p>
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {PAGINAS.slice(0, 4).map((pg) => (
+          {PAGINAS.slice(0, PAGINAS_DESTACADAS).map((pg) => (
             <div key={pg.ruta} className="bg-gray-50 rounded-lg p-4">
               <div className="flex items-center gap-2 text-blue-600">{pg.icono}</div>
               <p className="mt-2 font-medium text-gray-900">{pg.nombre}</p>

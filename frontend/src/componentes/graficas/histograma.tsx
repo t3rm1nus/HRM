@@ -1,4 +1,5 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ALTURA_GRAFICA_PREDETERMINADA } from '../../dominio/constantes';
 
 export interface HistogramaProps {
   titulo: string;
@@ -8,7 +9,7 @@ export interface HistogramaProps {
   theme?: 'light' | 'dark';
 }
 
-export const Histograma = ({ titulo, rangos, height = 400, theme = 'dark' }: HistogramaProps) => {
+export const Histograma = ({ titulo, rangos, height = ALTURA_GRAFICA_PREDETERMINADA, theme = 'dark' }: HistogramaProps) => {
   const colorTexto = theme === 'dark' ? '#F9FAFB' : '#111827';
   return (
     <section className="w-full rounded-md border border-gray-200 p-4">

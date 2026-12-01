@@ -1,3 +1,4 @@
+import { MILISEGUNDOS_POR_SEGUNDO } from './constantes';
 export const ZONA_LOCAL = 'local';
 export const ZONA_UTC = 'UTC';
 
@@ -31,7 +32,7 @@ export const listarZonas = (): string[] => {
 };
 
 const formatear = (segundos: number, zona: string, opciones: Intl.DateTimeFormatOptions): string =>
-  new Intl.DateTimeFormat('es-ES', { timeZone: zona, hour12: false, ...opciones }).format(new Date(segundos * 1000));
+  new Intl.DateTimeFormat('es-ES', { timeZone: zona, hour12: false, ...opciones }).format(new Date(segundos * MILISEGUNDOS_POR_SEGUNDO));
 
 export const formatearFechaHora = (segundos: number, preferencia: PreferenciaZona): string =>
   formatear(segundos, resolverZona(preferencia), {

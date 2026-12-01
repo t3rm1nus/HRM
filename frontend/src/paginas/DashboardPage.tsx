@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Header, BotónPrimario } from '../componentes';
+import { Header, BotonPrimario } from '../componentes';
 import { RUTAS } from '../constantes';
 
 const DashboardPage: React.FC = () => {
@@ -18,13 +18,13 @@ const DashboardPage: React.FC = () => {
                 Esta sección mostrará las métricas principales del sistema. Los datos se cargarán desde la API del backend.
               </p>
               <div className="mt-6 flex flex-wrap gap-4">
-                <BotónPrimario tipo="secundario" children={<Link to={RUTAS.INICIO}>Explorar</Link>} />
-                <BotónPrimario
+                <BotonPrimario tipo="secundario" children={<Link to={RUTAS.INICIO}>Explorar</Link>} />
+                <BotonPrimario
                   tipo="success"
                   onClick={() => navigate(RUTAS.INICIO)}
                   children="Actualizar"
                 />
-                <BotónPrimario
+                <BotonPrimario
                   tipo="error"
                   onClick={() => navigate('/login')}
                   children="Salir"

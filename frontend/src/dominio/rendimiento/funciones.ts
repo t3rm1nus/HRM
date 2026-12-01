@@ -1,7 +1,14 @@
 import type { Operacion } from './schema';
 
 const CAPITAL_INICIAL_POR_DEFECTO = 100;
-const FACTOR_ANUALIZACION = Math.sqrt(252);
+const DIAS_BURSATILES_POR_ANIO = 252;
+const FACTOR_ANUALIZACION = Math.sqrt(DIAS_BURSATILES_POR_ANIO);
+const TAMANO_CICLO_PREDETERMINADO = 10;
+const INTERVALOS_HISTOGRAMA_PREDETERMINADOS = 20;
+const VENTANA_MOVIL_PREDETERMINADA = 30;
+const DIAS_POR_SEMANA = 7;
+const HORAS_POR_DIA = 24;
+const DESPLAZAMIENTO_SEMANA_DESDE_LUNES = 6;
 
 export function calcularEquity(
   operaciones: Operacion[],
@@ -51,7 +58,7 @@ export function calcularDrawdownSubmarino(
   return { drawdownMaximo, drawdownActual, peakIndex };
 }
 
-export function calcularPnLCiclo(operaciones: Operacion[], tamanoCiclo = 10): number[] {
+export function calcularPnLCiclo(operaciones: Operacion[], tamanoCiclo = TAMANO_CICLO_PREDETERMINADO): number[] {
   if (tamanoCiclo < 1) throw new Error('El tamaño del ciclo debe ser mayor que cero');
 
   const resultados: number[] = [];
@@ -66,7 +73,7 @@ export function calcularPnLCiclo(operaciones: Operacion[], tamanoCiclo = 10): nu
 
 export function calcularHistogramaRetornos(
   retornos: number[],
-  numeroIntervalos = 20,
+  numeroIntervalos = INTERVALOS_HISTOGRAMA_PREDETERMINADOS,
 ): Map<number, number> {
   const histograma = new Map<number, number>();
   if (retornos.length === 0) return histograma;
@@ -97,7 +104,7 @@ function calcularDesviacion(valores: number[]): number {
 
 export function calcularSharpeMovil(
   retornos: number[],
-  ventana = 30,
+  ventana = VENTANA_MOVIL_PREDETERMINADA,
   tasaLibreRiesgo = 0,
 ): number[] {
   if (ventana < 1) throw new Error('La ventana debe ser mayor que cero');
@@ -112,7 +119,7 @@ export function calcularSharpeMovil(
 
 export function calcularSortinoMovil(
   retornos: number[],
-  ventana = 30,
+  ventana = VENTANA_MOVIL_PREDETERMINADA,
   tasaLibreRiesgo = 0,
 ): number[] {
   if (ventana < 1) throw new Error('La ventana debe ser mayor que cero');
@@ -163,11 +170,11 @@ export function calcularRentabilidadModelo(
 }
 
 export function calcularMapaCalorDiaHora(operaciones: Operacion[]): number[][] {
-  const mapa = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+  const mapa = Array.from({ length: DIAS_POR_SEMANA }, () => Array<number>(HORAS_POR_DIA).fill(0));
   for (const operacion of operaciones) {
     const fecha = new Date(operacion.fecha);
     if (Number.isNaN(fecha.getTime())) continue;
-    const diaSemana = (fecha.getDay() + 6) % 7;
+    const diaSemana = (fecha.getDay() + DESPLAZAMIENTO_SEMANA_DESDE_LUNES) % DIAS_POR_SEMANA;
     const hora = fecha.getHours();
     mapa[diaSemana]![hora] = (mapa[diaSemana]![hora] ?? 0) + 1;
   }

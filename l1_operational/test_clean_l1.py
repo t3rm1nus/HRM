@@ -19,7 +19,7 @@ except ImportError as e:
     print(f"❌ Error de importación: {e}")
     print("💡 Soluciones:")
     print("   1. Ejecutar desde el directorio raíz: python -m l1_operational.test_clean_l1")
-    print("   2. Ejecutar: cd c:/proyectos/HRM && python l1_operational/test_clean_l1.py")
+    print("   2. Ejecutar: python l1_operational/test_clean_l1.py (desde la raíz del repositorio)")
     sys.exit(1)
 
 def test_l1_no_takes_trading_decisions():

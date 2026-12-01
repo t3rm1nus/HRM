@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Mercado } from '../Mercado';
-import { usarMercado } from '../../../hooks/useMercado';
+import { useMercado } from '../../../hooks/useMercado';
 
-vi.mock('../../../hooks/useMercado', () => ({ usarMercado: vi.fn() }));
+vi.mock('../../../hooks/useMercado', () => ({ useMercado: vi.fn() }));
 vi.mock('../../../componentes/graficas/graficaVelas', () => ({
   GraficaVelas: ({ simbolo }: { simbolo: string }) => <div data-testid="grafica">{simbolo}</div>,
 }));
@@ -11,7 +11,7 @@ vi.mock('../../../componentes/graficas/graficaVelas', () => ({
 const vela = { instante: '2026-11-04T10:00:00+00:00', apertura: 1, maximo: 2, minimo: 0.5, cierre: 1.5, volumen: 3 };
 
 const montarHook = (estado: object, velas: object, conexion = 'conectado') =>
-  vi.mocked(usarMercado).mockReturnValue({ estado, velas, conexion } as never);
+  vi.mocked(useMercado).mockReturnValue({ estado, velas, conexion } as never);
 
 describe('Mercado', () => {
   beforeEach(() => vi.clearAllMocks());

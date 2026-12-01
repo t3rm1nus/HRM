@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SelectorZonaHoraria } from '../SelectorZonaHoraria';
-import { usarZonaHoraria } from '../../../estado/storeZonaHoraria';
+import { useZonaHoraria } from '../../../estado/storeZonaHoraria';
 import { ZONA_LOCAL } from '../../../dominio/zonaHoraria';
 
 describe('SelectorZonaHoraria', () => {
-  beforeEach(() => usarZonaHoraria.setState({ zona: ZONA_LOCAL }));
+  beforeEach(() => useZonaHoraria.setState({ zona: ZONA_LOCAL }));
 
   it('arranca en automática', () => {
     render(<SelectorZonaHoraria />);
@@ -15,6 +15,6 @@ describe('SelectorZonaHoraria', () => {
   it('guarda la zona elegida', () => {
     render(<SelectorZonaHoraria />);
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'UTC' } });
-    expect(usarZonaHoraria.getState().zona).toBe('UTC');
+    expect(useZonaHoraria.getState().zona).toBe('UTC');
   });
 });

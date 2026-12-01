@@ -26,6 +26,11 @@ export const ORIGEN_DEL_FECHA = {
   RELATIVO: TipoFecha.RELATIVO,
 } as const;
 
+const LONGITUD_FECHA_ISO = 10;
+const TASA_IVA_PREDETERMINADA = 0.19;
+
+const aFechaIso = (fecha: Date): string => fecha.toISOString().slice(0, LONGITUD_FECHA_ISO);
+
 export const interpolarFecha = (tipo: TipoFecha, valor: string): string => {
   const fecha = new Date();
   if (tipo === TipoFecha.RELATIVO) {
@@ -35,19 +40,19 @@ export const interpolarFecha = (tipo: TipoFecha, valor: string): string => {
   } else if (valor.trim()) {
     const fechaIndicada = new Date(valor);
     if (Number.isNaN(fechaIndicada.getTime())) throw new Error('La fecha indicada no es válida');
-    return fechaIndicada.toISOString().slice(0, 10);
+    return aFechaIso(fechaIndicada);
   }
-  return fecha.toISOString().slice(0, 10);
+  return aFechaIso(fecha);
 };
 
 export const proximaFecha = (tipo: TipoFecha, valor: string): string => {
   const fecha = new Date(interpolarFecha(tipo, valor));
   fecha.setDate(fecha.getDate() + 1);
-  return fecha.toISOString().slice(0, 10);
+  return aFechaIso(fecha);
 };
 
-export const calcularIVA = (monto: number, tasa = 0.19): number => monto * tasa;
-export const calcularTotalConIVA = (monto: number, tasa = 0.19): number => monto + calcularIVA(monto, tasa);
+export const calcularIVA = (monto: number, tasa = TASA_IVA_PREDETERMINADA): number => monto * tasa;
+export const calcularTotalConIVA = (monto: number, tasa = TASA_IVA_PREDETERMINADA): number => monto + calcularIVA(monto, tasa);
 
 export const formatearMonto = (monto: number, simbolo = '€'): string =>
   `${simbolo}${new Intl.NumberFormat('es-ES', {

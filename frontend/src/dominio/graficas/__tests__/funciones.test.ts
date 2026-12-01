@@ -8,8 +8,6 @@ import {
   obtenerColorTendencia,
 } from '../funciones';
 
-const preciosEjemplo = [100, 102, 101, 98, 95, 97, 103, 105, 102, 100];
-
 describe('funciones dominio graficas', () => {
   describe('calcularDrawdownSubmarino', () => {
     it('calcula correctamente el drawdown con pérdida mayor', () => {

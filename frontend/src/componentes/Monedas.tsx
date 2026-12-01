@@ -1,6 +1,6 @@
 import { TipoMoneda } from '../dominio';
 
-export const SímboloMoneda = ({ símbolo }: { símbolo: TipoMoneda }) => {
+export const SimboloMoneda = ({ símbolo }: { símbolo: TipoMoneda }) => {
   const símbolos: Record<TipoMoneda, string> = {
     [TipoMoneda.USD]: '$',
     [TipoMoneda.EUR]: '€',
@@ -9,7 +9,7 @@ export const SímboloMoneda = ({ símbolo }: { símbolo: TipoMoneda }) => {
   return <>{símbolos[símbolo]}</>;
 };
 
-export const DescripciónMoneda = ({ símbolo }: { símbolo: TipoMoneda }) => {
+export const DescripcionMoneda = ({ símbolo }: { símbolo: TipoMoneda }) => {
   const descripciones: Record<TipoMoneda, string> = {
     [TipoMoneda.USD]: 'Dólar Estadounidense',
     [TipoMoneda.EUR]: 'Euro',

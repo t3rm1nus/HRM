@@ -13,8 +13,9 @@ import {
   calcularComisionesAcumuladas,
   calcularComparacionBuyAndHold,
 } from '../funciones';
+import type { Operacion } from '../schema';
 
-const operacionesPrueba: any[] = [
+const operacionesPrueba: Operacion[] = [
   { id: '1', simbolo: 'BTC', regimen: 'LIVE', tipo: 'ingreso', monto: 100, fecha: '2024-01-01', comision: 1, pnl: 20 },
   { id: '2', simbolo: 'BTC', regimen: 'LIVE', tipo: 'egreso', monto: 50, fecha: '2024-01-02', comision: 1, pnl: -10 },
   { id: '3', simbolo: 'ETH', regimen: 'LIVE', tipo: 'ingreso', monto: 200, fecha: '2024-01-03', comision: 2, pnl: 30 },
@@ -33,7 +34,7 @@ describe('Funciones de Rendimiento', () => {
 
   describe('calcularDrawdownSubmarino', () => {
     it('calcula drawdown máximo', () => {
-      const { drawdownMaximo, drawdownActual, peakIndex } = calcularDrawdownSubmarino([100, 120, 110, 80, 90, 130]);
+      const { drawdownMaximo, peakIndex } = calcularDrawdownSubmarino([100, 120, 110, 80, 90, 130]);
       expect(drawdownMaximo).toBeGreaterThan(20); // De 120 a 80 es 33.3%
       expect(peakIndex).toBe(1); // El pico está en el índice 1 (valor 120)
     });
@@ -101,7 +102,7 @@ describe('Funciones de Rendimiento', () => {
 
   describe('calcularRentabilidadModelo', () => {
     it('agrupa por modelo clave', () => {
-      const modeloKey = (op: any) => op.regimen;
+      const modeloKey = (op: Operacion) => op.regimen;
       const mapa = calcularRentabilidadModelo(operacionesPrueba, modeloKey);
       expect(mapa instanceof Map).toBe(true);
     });

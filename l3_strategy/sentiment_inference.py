@@ -657,35 +657,12 @@ def should_use_full_bert_cache(text_count):
 # LIMPIEZA DE RECURSOS
 # =========================
 def cleanup_http_resources():
-    """Limpia recursos HTTP no cerrados para prevenir memory leaks."""
+    """Ejecuta una limpieza segura durante el cierre del proceso."""
     try:
-        # Limpiar sesiones aiohttp si existen
-        import asyncio
-        loop = asyncio.get_event_loop()
-        if loop and not loop.is_closed():
-            # Obtener todas las tareas pendientes
-            pending_tasks = [task for task in asyncio.all_tasks(loop) if not task.done()]
-
-            # Cancelar tareas relacionadas con HTTP si es necesario
-            http_tasks = [task for task in pending_tasks if 'http' in str(task).lower() or 'aiohttp' in str(task).lower()]
-            if http_tasks:
-                logger.debug(f"🧹 Cancelando {len(http_tasks)} tareas HTTP pendientes")
-
-                for task in http_tasks:
-                    try:
-                        task.cancel()
-                    except Exception as e:
-                        logger.debug(f"Error cancelando tarea HTTP: {e}")
-
-        # Forzar garbage collection
         import gc
         gc.collect()
-
-        logger.debug("✅ Recursos HTTP limpiados correctamente")
-
-    except Exception as e:
-        logger.warning(f"⚠️ Error durante limpieza de recursos HTTP: {e}")
-
+    except Exception:
+        pass
 # Registrar cleanup al salir
 import atexit
 atexit.register(cleanup_http_resources)

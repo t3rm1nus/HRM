@@ -1,4 +1,5 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ALTURA_GRAFICA_PREDETERMINADA } from '../../dominio/constantes';
 
 export interface GraficaBarrasProps {
   titulo: string;
@@ -11,7 +12,7 @@ export interface GraficaBarrasProps {
   onBarClick?: (valor: number, categoria: string, timestamp: string) => void;
 }
 
-export const GraficaBarras = ({ titulo, datos, height = 400, theme = 'dark', showGrid = true, onBarClick }: GraficaBarrasProps) => {
+export const GraficaBarras = ({ titulo, datos, height = ALTURA_GRAFICA_PREDETERMINADA, theme = 'dark', showGrid = true, onBarClick }: GraficaBarrasProps) => {
   const colorTexto = theme === 'dark' ? '#F9FAFB' : '#111827';
   const datosGrafica = datos.map((dato) => ({ ...dato, ejeX: dato.categoria ?? dato.timestamp }));
   return (

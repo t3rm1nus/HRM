@@ -1,14 +1,14 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { crearEnvolvedorConsultas } from '../../test/envolvedorConsultas';
-import { usarOperaciones } from '../useOperacionesQuery';
+import { useOperaciones } from '../useOperacionesQuery';
 import { fetchOperaciones } from '../../api/operaciones';
 import { FILTROS_ORDENES_INICIALES } from '../../dominio';
 import { crearLoteOrdenesMock } from '../../mocks/ordenesMock';
 
 vi.mock('../../api/operaciones', () => ({ fetchOperaciones: vi.fn() }));
 
-describe('usarOperaciones', () => {
+describe('useOperaciones', () => {
   const simularFetch = vi.mocked(fetchOperaciones);
 
   beforeEach(() => vi.clearAllMocks());
@@ -18,7 +18,7 @@ describe('usarOperaciones', () => {
     simularFetch.mockResolvedValue(lote);
     const filtros = { ...FILTROS_ORDENES_INICIALES, lado: 'buy' as const };
 
-    const { result } = renderHook(() => usarOperaciones(filtros), { wrapper: crearEnvolvedorConsultas() });
+    const { result } = renderHook(() => useOperaciones(filtros), { wrapper: crearEnvolvedorConsultas() });
     expect(result.current.isLoading).toBe(true);
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
@@ -28,7 +28,7 @@ describe('usarOperaciones', () => {
 
   it('expone el error de la API', async () => {
     simularFetch.mockRejectedValue(new Error('No se pudo leer el archivo'));
-    const { result } = renderHook(() => usarOperaciones(FILTROS_ORDENES_INICIALES), {
+    const { result } = renderHook(() => useOperaciones(FILTROS_ORDENES_INICIALES), {
       wrapper: crearEnvolvedorConsultas(),
     });
     await waitFor(() => expect(result.current.error).toBeInstanceOf(Error));

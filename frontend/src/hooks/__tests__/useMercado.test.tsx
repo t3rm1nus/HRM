@@ -2,7 +2,7 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { usarMercado } from '../useMercado';
+import { useMercado } from '../useMercado';
 import { fetchEstadoMercado, fetchVelas } from '../../api/mercado';
 import type { EventoEnVivo } from '../useEventosEnVivo';
 
@@ -11,7 +11,7 @@ vi.mock('../../api/mercado', () => ({ fetchEstadoMercado: vi.fn(), fetchVelas: v
 let configuracionWs: { onEvent?: (e: EventoEnVivo) => void; onConnect?: () => void } = {};
 vi.mock('../useEventosEnVivo', () => ({
   obtenerURLWS: () => 'ws://prueba',
-  usarEventosEnVivo: (config: typeof configuracionWs) => {
+  useEventosEnVivo: (config: typeof configuracionWs) => {
     configuracionWs = config;
     return { estado: 'conectado' };
   },
@@ -32,7 +32,7 @@ const crearEnvolvedor = () => {
   );
 };
 
-describe('usarMercado', () => {
+describe('useMercado', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(fetchEstadoMercado).mockResolvedValue({ ...estado, simbolos: [...estado.simbolos] });
@@ -42,18 +42,18 @@ describe('usarMercado', () => {
   });
 
   it('carga estado y velas por REST', async () => {
-    const { result } = renderHook(() => usarMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
+    const { result } = renderHook(() => useMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
     await waitFor(() => expect(result.current.velas.data?.velas).toHaveLength(1));
     expect(result.current.estado.data?.simbolos).toEqual(['BTCUSDT']);
   });
 
   it('no pide velas mientras no hay símbolo', () => {
-    renderHook(() => usarMercado(''), { wrapper: crearEnvolvedor() });
+    renderHook(() => useMercado(''), { wrapper: crearEnvolvedor() });
     expect(fetchVelas).not.toHaveBeenCalled();
   });
 
   it('aplica una actualización del WebSocket sin recargar', async () => {
-    const { result } = renderHook(() => usarMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
+    const { result } = renderHook(() => useMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
     await waitFor(() => expect(result.current.velas.data).toBeDefined());
     act(() => configuracionWs.onEvent?.({
       tipo: 'mercado', timestamp: '', datos: { frescura: 'obsoleto', ultimas_velas: { BTCUSDT: vela(1, 20) } },
@@ -64,7 +64,7 @@ describe('usarMercado', () => {
 
   it('rellena los símbolos si el estado inicial llegó vacío', async () => {
     vi.mocked(fetchEstadoMercado).mockResolvedValue({ ...estado, disponible: false, frescura: 'sin_datos', simbolos: [] });
-    const { result } = renderHook(() => usarMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
+    const { result } = renderHook(() => useMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
     await waitFor(() => expect(result.current.estado.data).toBeDefined());
     act(() => configuracionWs.onEvent?.({
       tipo: 'mercado', timestamp: '', datos: { frescura: 'actual', ultimas_velas: { BTCUSDT: vela(1, 20) } },
@@ -73,7 +73,7 @@ describe('usarMercado', () => {
   });
 
   it('ignora eventos de otro tipo o malformados', async () => {
-    const { result } = renderHook(() => usarMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
+    const { result } = renderHook(() => useMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
     await waitFor(() => expect(result.current.velas.data).toBeDefined());
     act(() => {
       configuracionWs.onEvent?.({ tipo: 'estado', timestamp: '', datos: {} });
@@ -83,7 +83,7 @@ describe('usarMercado', () => {
   });
 
   it('recarga los datos al reconectar el WebSocket', async () => {
-    const { result } = renderHook(() => usarMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
+    const { result } = renderHook(() => useMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
     await waitFor(() => expect(result.current.velas.data).toBeDefined());
     const llamadas = vi.mocked(fetchVelas).mock.calls.length;
     act(() => configuracionWs.onConnect?.());
@@ -92,7 +92,7 @@ describe('usarMercado', () => {
 
   it('expone el error cuando el backend responde 503', async () => {
     vi.mocked(fetchVelas).mockRejectedValue(new Error('El gestor de mercado aún no está inicializado'));
-    const { result } = renderHook(() => usarMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
+    const { result } = renderHook(() => useMercado('BTCUSDT'), { wrapper: crearEnvolvedor() });
     await waitFor(() => expect(result.current.velas.error).toBeInstanceOf(Error));
   });
 });

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchVersion } from '../api/usuarios';
 import { TIEMPO_REFRESCO_VERSION } from './tiempos';
 
-export const usarVersion = (): {
+export const useVersion = (): {
   datos: VersionRespuesta | undefined;
   error: Error | null;
   isLoading: boolean;

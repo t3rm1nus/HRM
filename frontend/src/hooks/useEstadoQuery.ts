@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchStatus } from '../api/usuarios';
 import { TIEMPO_REFRESCO_STATUS } from './tiempos';
 
-export const usarEstado = (): {
+export const useEstado = (): {
   datos: StatusRespuesta | undefined;
   error: Error | null;
   isLoading: boolean;

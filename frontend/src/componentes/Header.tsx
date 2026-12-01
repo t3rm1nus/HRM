@@ -41,7 +41,7 @@ export const Header: React.FC<HeaderProps> = ({ titulo, subtitulo }) => (
     </header>
 );
 
-export const BotónPrimario: React.FC<{
+export const BotonPrimario: React.FC<{
   children: React.ReactNode;
   tipo?: 'primary' | 'secundario' | 'success' | 'warning' | 'error';
   onClick?: () => void;

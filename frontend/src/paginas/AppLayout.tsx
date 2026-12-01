@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { Header, BotónPrimario } from '../componentes';
+import { Header, BotonPrimario } from '../componentes';
 import { RUTAS } from '../constantes';
 
 const AppLayout: React.FC = () => {
@@ -24,7 +24,7 @@ const AppLayout: React.FC = () => {
             >
               Dashboard
             </NavLink>
-            <BotónPrimario tipo="success" children="Cerrar Sesión" onClick={() => {}} />
+            <BotonPrimario tipo="success" children="Cerrar Sesión" onClick={() => {}} />
           </div>
         </div>
       </nav>

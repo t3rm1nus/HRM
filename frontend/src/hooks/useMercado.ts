@@ -9,7 +9,7 @@ import {
   type EstadoMercado,
   type LoteVelas,
 } from '../dominio/mercado';
-import { obtenerURLWS, usarEventosEnVivo, type EventoEnVivo } from './useEventosEnVivo';
+import { obtenerURLWS, useEventosEnVivo, type EventoEnVivo } from './useEventosEnVivo';
 
 export const TIEMPO_REFRESCO_ESTADO_MERCADO = 15_000;
 export const TIEMPO_REFRESCO_VELAS = 60_000;
@@ -26,7 +26,7 @@ const aplicarActualizacion = (cliente: QueryClient, actualizacion: Actualizacion
   );
 };
 
-export const usarMercado = (simbolo: string) => {
+export const useMercado = (simbolo: string) => {
   const cliente = useQueryClient();
 
   const estado = useQuery({
@@ -53,7 +53,7 @@ export const usarMercado = (simbolo: string) => {
     void cliente.invalidateQueries({ queryKey: ['mercado'] });
   }, [cliente]);
 
-  const conexion = usarEventosEnVivo({
+  const conexion = useEventosEnVivo({
     url: obtenerURLWS(),
     onEvent: alRecibirEvento,
     onConnect: alConectar,

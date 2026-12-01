@@ -1,5 +1,6 @@
 import React from 'react';
-import { TipoOperacion, EstadoOperacion } from '../dominio/tipos';
+import type { TipoOperacion} from '../dominio/tipos';
+import { EstadoOperacion } from '../dominio/tipos';
 import { obtenerColorEstado, obtenerColorTipo } from '../dominio/operaciones';
 
 const ColorTipo = obtenerColorTipo;

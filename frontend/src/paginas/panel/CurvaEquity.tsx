@@ -8,6 +8,7 @@ import {
   type Time,
 } from 'lightweight-charts';
 import { calcularDrawdownSubmarino } from '../../dominio/graficas/funciones';
+import { ANCHO_GRAFICA_PREDETERMINADO, ALTURA_GRAFICA_PREDETERMINADA, MILISEGUNDOS_POR_SEGUNDO } from '../../dominio/constantes';
 
 export interface CurvaEquityProps {
   datosOperaciones: {
@@ -21,10 +22,15 @@ export interface CurvaEquityProps {
   theme?: 'light' | 'dark';
 }
 
+const CAPITAL_INICIAL_CURVA = 1000;
+
+const convertirAMarcaTemporal = (marcaIso: string): Time =>
+  Math.floor(new Date(marcaIso).getTime() / MILISEGUNDOS_POR_SEGUNDO) as Time;
+
 export const CurvaEquity: React.FC<CurvaEquityProps> = ({
   datosOperaciones,
-  width = 800,
-  height = 400,
+  width = ANCHO_GRAFICA_PREDETERMINADO,
+  height = ALTURA_GRAFICA_PREDETERMINADA,
   theme = 'dark',
 }) => {
   const contenedorRef = useRef<HTMLDivElement | null>(null);
@@ -54,7 +60,7 @@ export const CurvaEquity: React.FC<CurvaEquityProps> = ({
 
     const datos = datosOperaciones
       .map((operacion) => ({
-        time: Math.floor(new Date(operacion.timestamp).getTime() / 1000) as Time,
+        time: convertirAMarcaTemporal(operacion.timestamp),
         value: operacion.pnl,
       }))
       .filter((punto) => Number.isFinite(punto.time) && Number.isFinite(punto.value))
@@ -65,7 +71,7 @@ export const CurvaEquity: React.FC<CurvaEquityProps> = ({
       serie,
       datosOperaciones
         .map((operacion) => ({
-          time: Math.floor(new Date(operacion.timestamp).getTime() / 1000) as Time,
+          time: convertirAMarcaTemporal(operacion.timestamp),
           position: operacion.pnl >= 0 ? 'belowBar' as const : 'aboveBar' as const,
           color: operacion.pnl >= 0 ? '#10B981' : '#EF4444',
           shape: operacion.pnl >= 0 ? 'arrowUp' as const : 'arrowDown' as const,
@@ -88,7 +94,7 @@ export const CurvaEquity: React.FC<CurvaEquityProps> = ({
   }, [datosOperaciones, height, theme, width]);
 
   const preciosEquity = datosOperaciones.reduce<number[]>((acumulados, operacion) => {
-    const anterior = acumulados[acumulados.length - 1] ?? 1000;
+    const anterior = acumulados[acumulados.length - 1] ?? CAPITAL_INICIAL_CURVA;
     acumulados.push(anterior + operacion.pnl);
     return acumulados;
   }, []);

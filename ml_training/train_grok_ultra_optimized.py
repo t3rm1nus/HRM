@@ -32,7 +32,18 @@ warnings.filterwarnings('ignore')
 
 # Paths
 BASE_DIR = Path(__file__).parent
-DATA_PATH = Path("C:/proyectos/charniRich/envs/grok/train/data/processed/normalized_grok.parquet")
+RAIZ_PROYECTO = BASE_DIR.parent
+VARIABLE_ENTORNO_DATOS = "HRM_DATOS_ENTRENAMIENTO_GROK"
+RUTA_DATOS_POR_DEFECTO = RAIZ_PROYECTO / "data" / "processed" / "normalized_grok.parquet"
+
+
+def obtener_ruta_datos_entrenamiento() -> Path:
+    """Devuelve la ruta del parquet de entrenamiento; la variable de entorno tiene prioridad."""
+    ruta_configurada = os.getenv(VARIABLE_ENTORNO_DATOS)
+    return Path(ruta_configurada) if ruta_configurada else RUTA_DATOS_POR_DEFECTO
+
+
+DATA_PATH = obtener_ruta_datos_entrenamiento()
 MODELS_DIR = BASE_DIR / "models" / "L2" / "ai_model_data_multiasset"
 MODELS_DIR.mkdir(parents=True, exist_ok=True)
 L3_SIM_PATH = BASE_DIR / "data" / "datos_inferencia" / "l3_output.json"
