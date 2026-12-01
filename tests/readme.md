@@ -1,37 +1,64 @@
-# Suite nueva de HRM
+# Suite oficial de pruebas Python de HRM
 
-Esta es una primera base ejecutable, construida contra interfaces observadas en el repositorio. No certifica HRM completo ni sustituye la auditoría funcional.
+La suite mantenida para la validación ordinaria de Fase 1 está en `tests/`.
+La configuración de `pytest.ini` limita expresamente la recopilación a ese
+directorio. Los tests históricos que permanecen en otros paquetes no se
+incorporan automáticamente a esta suite.
 
-## Instalación
+## Requisitos
 
-```powershell
-python -m pip install pytest
-```
+- Python 3.10.
+- Entorno virtual del proyecto activado.
+- Dependencias instaladas con `python -m pip install -r requirements/desarrollo.txt`.
 
 ## Ejecución
 
-Después de congelar la suite antigua y copiar `pytest.ini` y `tests/` a la raíz:
+Desde la raíz del repositorio:
 
 ```powershell
+python -m pip check
 python -m pytest --collect-only -q
 python -m pytest -q
 ```
 
-La configuración limita la recopilación a `tests/`; no importará los tests antiguos ni scripts de `scripts/`.
+Para ejecutar también las comprobaciones del frontend:
 
-## Seguridad y aislamiento
+```powershell
+.\scriptsalidar_fase1.ps1
+```
 
-- No inicia HRM ni conecta con Binance.
-- No utiliza credenciales.
-- No escribe en `data/`, `persistent_state/` ni `logs/`.
-- Los tests de almacenamiento usan exclusivamente `tmp_path`.
-- El singleton del exchange se reinicia antes y después de cada test.
-- Un defecto conocido de migración está identificado como `xfail`.
+El script ejecuta `npm ci` y las comprobaciones definidas en `frontend/package.json`.
+No inicia `main.py`, no activa una sesión de trading y no requiere credenciales
+de exchange.
 
-## Cobertura inicial
+## Límites y seguridad de las pruebas
 
-- Exchange PAPER operacional: validaciones, balances, comisiones, slippage, historial y reset.
-- Perfiles PAPER: rutas, aislamiento de limpieza y migración temporal.
-- Modo de sesión: decisión pura de modo.
+- Las pruebas automatizadas de esta suite deben ser aisladas y no operar con
+  cuentas ni fondos reales.
+- Los tests de almacenamiento deben utilizar directorios temporales (`tmp_path`).
+- El singleton del exchange simulado se reinicia mediante `tests/conftest.py`.
+- `tests/test_l1_diagnostic.py` contiene el diagnóstico manual L1; no debe
+  ejecutarse como parte de CI.
+- `tests/test_orderflow_fix.py` es un diagnóstico manual que puede consultar
+  Binance y borrar CSV de su directorio de salida. No se debe ejecutar en CI
+  ni utilizar como prueba automatizada.
+- La presencia de un test no certifica por sí sola el flujo completo de HRM.
 
-Queda pendiente ampliar la suite tras inspeccionar las interfaces reales de PortfolioManager, OrderManager, validadores, ExecutionGateway, fuentes de mercado, StateCoordinator, API REST, WebSockets, backtesting y frontend.
+## Alcance actual
+
+La suite incluye comprobaciones de:
+
+- Manifiestos y rutas de dependencias.
+- Configuración de bootstrap.
+- Estado y ciclo de vida del runtime.
+- Orquestación y recuperación.
+- Política de seguridad del modo PAPER/LIVE.
+- Perfiles PAPER y migración de datos.
+- Exchange simulado y reinicio de balances e historiales.
+
+## Pruebas históricas
+
+Los tests antiguos que se encuentran fuera de `tests/` se conservan como
+referencia, pero no forman parte de la suite oficial de Fase 1. Su incorporación
+futura requiere revisar su vigencia, aislamiento y dependencias antes de
+añadirlos a `pytest.ini`.
