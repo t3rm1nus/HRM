@@ -469,6 +469,18 @@ class MarketDataManager:
             logger.error(f"❌ Error en refresh_data: {e}")
             return {}
     
+    def _obtener_simbolos_para_warmup(self) -> list:
+        """Devuelve los símbolos configurados que no están excluidos."""
+        excluidos = self.config.get("EXCLUDED_SYMBOLS", [])
+        return [simbolo for simbolo in self.symbols if simbolo not in excluidos]
+
+    @staticmethod
+    def _describir_fallo_descarga(resultado) -> str:
+        """Explica por qué una descarga no produjo datos utilizables."""
+        if isinstance(resultado, BaseException):
+            return f"descarga fallida: {type(resultado).__name__}: {resultado}"
+        return "datos no disponibles o inválidos (DataFrame vacío)"
+
     async def force_warmup(self, symbol: str = "BTCUSDT", timeframe: str = "1m", limit: int = 400) -> bool:
         """
         💥 PRIORIDAD 2: Warm-up de datos antes del trading loop.
@@ -519,7 +531,7 @@ class MarketDataManager:
                 return False
                 
         except Exception as e:
-            logger.error(f"❌ Error en force_warmup: {e}")
+            logger.opt(exception=True).error(f"❌ Error en force_warmup ({symbol}): {e!r}")
             return False
 
     async def warmup_all_symbols(self, timeframe: str = "1m", limit: int = 400) -> bool:
@@ -547,28 +559,26 @@ class MarketDataManager:
                 return False
             
             # Descargar datos para todos los símbolos en paralelo
-            tasks = []
-            for symbol in self.symbols:
-                if symbol not in self.config.get("EXCLUDED_SYMBOLS", []):
-                    tasks.append(self.data_feed.fetch_ohlcv(symbol, timeframe, limit))
+            simbolos_a_descargar = self._obtener_simbolos_para_warmup()
             
-            if not tasks:
+            if not simbolos_a_descargar:
                 logger.warning(f"⚠️ warmup_all_symbols: no hay símbolos para descargar")
                 return False
             
+            tasks = [self.data_feed.fetch_ohlcv(symbol, timeframe, limit) for symbol in simbolos_a_descargar]
             results = await asyncio.gather(*tasks, return_exceptions=True)
             
             # Fusionar resultados en un solo dict
             merged_data = {}
             success_count = 0
             
-            for symbol, result in zip(self.symbols, results):
+            for symbol, result in zip(simbolos_a_descargar, results):
                 if isinstance(result, pd.DataFrame) and not result.empty:
                     merged_data[symbol] = result
                     success_count += 1
                     logger.info(f"✅ {symbol}: {len(result)} velas descargadas")
                 else:
-                    logger.warning(f"⚠️ {symbol}: datos no disponibles o inválidos")
+                    logger.warning(f"⚠️ {symbol}: {self._describir_fallo_descarga(result)}")
             
             if merged_data:
                 # Actualizar caché con TODOS los símbolos
