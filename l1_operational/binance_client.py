@@ -2,6 +2,8 @@ import asyncio
 import math
 import os
 import socket
+from collections.abc import Mapping
+from dataclasses import is_dataclass
 from typing import Any, Dict, List, Optional
 
 import aiohttp
@@ -23,6 +25,14 @@ class BinanceClient:
 
     PAPER nunca ejecuta órdenes reales.
     """
+
+    CLAVES_CONFIG_TIPADA = {
+        "paper_mode": "PAPER_MODE",
+        "use_testnet": "USE_TESTNET",
+        "binance_api_key": "BINANCE_API_KEY",
+        "binance_api_secret": "BINANCE_API_SECRET",
+        "symbols": "SYMBOLS",
+    }
 
     URL_PUBLICA = "https://api.binance.com/api/v3"
     URL_TESTNET = "https://testnet.binance.vision/api/v3"
@@ -84,10 +94,35 @@ class BinanceClient:
             ).lower() == "true"
         }
 
-        if config_dict:
-            configuracion.update(config_dict)
+        configuracion.update(
+            BinanceClient._convertir_config_a_diccionario(config_dict)
+        )
 
         return configuracion
+
+    @staticmethod
+    def _convertir_config_a_diccionario(config_externa: Any) -> dict:
+        if not config_externa:
+            return {}
+
+        if isinstance(config_externa, Mapping):
+            return dict(config_externa)
+
+        if is_dataclass(config_externa):
+            return BinanceClient._extraer_claves_de_config_tipada(config_externa)
+
+        raise TypeError(
+            "Configuración de Binance no soportada: "
+            f"{type(config_externa).__name__}"
+        )
+
+    @staticmethod
+    def _extraer_claves_de_config_tipada(config_tipada: Any) -> dict:
+        return {
+            clave_binance: getattr(config_tipada, atributo)
+            for atributo, clave_binance in BinanceClient.CLAVES_CONFIG_TIPADA.items()
+            if hasattr(config_tipada, atributo)
+        }
 
     def _normalizar_modo(self, mode: Optional[str]) -> str:
         if mode:
