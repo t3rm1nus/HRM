@@ -3,7 +3,6 @@
 import asyncio
 import os
 import sys
-from types import FrameType
 from typing import Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +36,7 @@ from orquestacion.coordinacion_estado import (
     preparar_perfil_sesion,
 )
 from orquestacion.modelos import EstadoEjecucion
+from orquestacion.servidor_uvicorn import ServidorUvicornHRM
 from orquestacion.seguridad_modo import aplicar_politica_modo_live, determinar_modo_operacion
 
 
@@ -69,18 +69,6 @@ async def main(shutdown_event: Optional[asyncio.Event] = None) -> None:
         registrar_fallo_fatal(error, ejecucion)
     finally:
         await apagar_runtime(ejecucion)
-
-
-class ServidorUvicornHRM(uvicorn.Server):
-    """Propaga la señal SIGINT/SIGTERM de Uvicorn al runtime HRM."""
-
-    def __init__(self, configuracion: uvicorn.Config, evento_apagado: asyncio.Event) -> None:
-        super().__init__(configuracion)
-        self.evento_apagado = evento_apagado
-
-    def handle_exit(self, sig: int, frame: Optional[FrameType]) -> None:
-        super().handle_exit(sig, frame)
-        self.evento_apagado.set()
 
 
 def crear_configuracion_api() -> uvicorn.Config:
