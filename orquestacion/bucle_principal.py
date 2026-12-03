@@ -37,6 +37,9 @@ async def ejecutar_bucle_principal(runtime: Runtime, evento_apagado: asyncio.Eve
     while not evento_apagado.is_set():
         ciclo_id += 1
         ultimo_ciclo = await esperar_cadencia(ultimo_ciclo)
+        if evento_apagado.is_set():
+            logger.info("🛑 Apagado solicitado durante la espera: se omite el ciclo pendiente")
+            break
         try:
             await ejecutar_ciclo(runtime, ciclo_id, acumulados)
         except Exception as error:

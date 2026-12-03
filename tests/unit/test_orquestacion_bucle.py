@@ -147,3 +147,22 @@ def test_interrupcion_guarda_la_cartera():
 
 def test_interrupcion_sin_runtime_no_falla():
     apagado.guardar_cartera_al_interrumpir(EstadoEjecucion())
+
+
+@pytest.mark.asyncio
+async def test_el_bucle_omite_el_ciclo_pendiente_si_el_apagado_llega_durante_la_espera(monkeypatch):
+    evento = asyncio.Event()
+    ciclos = []
+
+    async def espera_que_recibe_el_apagado(ultimo_ciclo):
+        evento.set()
+        return pd.Timestamp.utcnow()
+
+    async def ciclo_falso(runtime, ciclo_id, acumulados):
+        ciclos.append(ciclo_id)
+
+    monkeypatch.setattr(bucle_principal, "esperar_cadencia", espera_que_recibe_el_apagado)
+    monkeypatch.setattr(bucle_principal, "ejecutar_ciclo", ciclo_falso)
+    monkeypatch.setattr(bucle_principal, "marcar_inicio_bucle", lambda runtime: None)
+    await bucle_principal.ejecutar_bucle_principal(SimpleNamespace(), evento)
+    assert ciclos == []
