@@ -7,6 +7,9 @@ from comms.config import config
 from binance import AsyncClient, BinanceSocketManager
 
 class RealTimeDataLoader:
+    # Mismo tamaño que el warmup (VELAS_WARMUP) y mayor que la ventana de 360 velas de L3.
+    VELAS_TIEMPO_REAL = 400
+
     def __init__(self, config_dict: dict):
         self.config = config_dict
         self.symbols = self.config.get("SYMBOLS", ["BTCUSDT", "ETHUSDT"])
@@ -115,7 +118,7 @@ class RealTimeDataLoader:
         Obtiene datos en tiempo real para todos los símbolos.
         """
         try:
-            tasks = [self.fetch_realtime_data(symbol, limit=200) for symbol in self.symbols]
+            tasks = [self.fetch_realtime_data(symbol, limit=self.VELAS_TIEMPO_REAL) for symbol in self.symbols]
             results = await asyncio.gather(*tasks, return_exceptions=True)
 
             market_data = {}

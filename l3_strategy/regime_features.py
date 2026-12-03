@@ -33,7 +33,7 @@ def calculate_regime_features(df: pd.DataFrame) -> pd.DataFrame:
     
     # OHLCV base (ya convertido a numérico)
     for col in ['open', 'high', 'low', 'close', 'volume']:
-        features[col] = numeric_df[col].fillna(method='ffill').fillna(0)
+        features[col] = numeric_df[col].ffill().fillna(0)
     
     try:
         # Returns y log returns
@@ -64,15 +64,15 @@ def calculate_regime_features(df: pd.DataFrame) -> pd.DataFrame:
         std20 = features['close'].rolling(window=20, min_periods=1).std()
         
         # Middle band
-        features['bollinger_middle'] = ma20.fillna(method='ffill').fillna(features['close'])
+        features['bollinger_middle'] = ma20.ffill().fillna(features['close'])
         
         # Upper band (middle + 2*std)
         upper_calc = ma20 + (std20 * 2)
-        features['bollinger_upper'] = upper_calc.fillna(method='ffill').fillna(features['close'] * 1.02)
+        features['bollinger_upper'] = upper_calc.ffill().fillna(features['close'] * 1.02)
         
         # Lower band (middle - 2*std)
         lower_calc = ma20 - (std20 * 2)
-        features['bollinger_lower'] = lower_calc.fillna(method='ffill').fillna(features['close'] * 0.98)
+        features['bollinger_lower'] = lower_calc.ffill().fillna(features['close'] * 0.98)
         
         # BB width (útil para análisis)
         bb_width = (features['bollinger_upper'] - features['bollinger_lower']) / features['bollinger_middle']
@@ -121,7 +121,7 @@ def calculate_regime_features(df: pd.DataFrame) -> pd.DataFrame:
         na_columns = features.columns[features.isna().any()].tolist()
         if na_columns:
             log.warning(f"Limpiando NaN en columnas: {na_columns}")
-            features = features.fillna(method='ffill').fillna(method='bfill').fillna(0)
+            features = features.ffill().bfill().fillna(0)
         
         # Verificación final
         final_na_count = features.isna().sum().sum()
@@ -282,7 +282,7 @@ def validate_regime_features(features: pd.DataFrame, required_features: List[str
             # Verificar NaN
             if features[feature].isna().any():
                 nan_features.append(feature)
-                features[feature] = features[feature].fillna(method='ffill').fillna(method='bfill').fillna(0)
+                features[feature] = features[feature].ffill().bfill().fillna(0)
             
             # Verificar varianza cero (indica valores constantes/fallback)
             if len(features) > 1 and features[feature].std() == 0:
@@ -314,7 +314,7 @@ def validate_regime_features(features: pd.DataFrame, required_features: List[str
     na_count = features.isna().sum().sum()
     if na_count > 0:
         log.warning(f"⚠️ Limpiando {na_count} NaN residuales")
-        features = features.fillna(method='ffill').fillna(method='bfill').fillna(0)
+        features = features.ffill().bfill().fillna(0)
         
         # Verificación post-limpieza
         final_na = features.isna().sum().sum()

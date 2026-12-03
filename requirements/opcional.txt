@@ -1,13 +1,9 @@
 # Dependencias opcionales: HRM debe poder arrancar sin ellas.
 # Ejecutar desde la raíz del repositorio:
 #   pip install -r requirements.txt -r requirements/opcional.txt
-stable-baselines3
-gymnasium
 yfinance
-# scipy (clasificador de régimen L3) y scikit-learn: no se cargan al arrancar.
-# Solo para entrenamiento o fuentes externas:
+# scikit-learn: solo auto-aprendizaje y entrenamiento (imports protegidos con try).
 scikit-learn
-scipy
 # finrl
 # fredapi
 # newsapi-python

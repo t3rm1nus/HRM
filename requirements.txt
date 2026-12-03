@@ -24,3 +24,9 @@ websockets>=12.0
 torch>=2.2
 transformers>=4.40
 asyncpraw>=7.7
+
+# Obligatorias para el runtime completo: scipy lo exige MarketRegimeClassifier (L3)
+# al arrancar y los modelos L2 .zip son PPO de stable-baselines3.
+scipy>=1.11
+stable-baselines3>=2.3
+gymnasium>=0.29

@@ -113,7 +113,7 @@ class FastTradingEnv(gym.Env):
 
             # Limpiar datos de manera vectorizada
             df['close'] = pd.to_numeric(df['close'], errors='coerce')
-            df['close'] = df['close'].fillna(method='ffill').fillna(1.0)
+            df['close'] = df['close'].ffill().fillna(1.0)
             df['volume'] = pd.to_numeric(df['volume'], errors='coerce').fillna(1.0)
             df['rsi'] = pd.to_numeric(df['rsi'], errors='coerce').fillna(50.0)
 
@@ -350,7 +350,7 @@ def load_and_split_data():
     numeric_cols = ['close', 'rsi', 'volume']
     for col in numeric_cols:
         df[col] = pd.to_numeric(df[col], errors='coerce')
-        df[col] = df[col].fillna(method='ffill').fillna(1.0)
+        df[col] = df[col].ffill().fillna(1.0)
         df[col] = df[col].replace([np.inf, -np.inf], 1.0)
 
     # Split temporal 80/20 (más datos para validación)

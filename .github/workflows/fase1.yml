@@ -48,6 +48,9 @@ jobs:
       - name: Comprobar dependencias
         run: python -m pip check
 
+      - name: Compilar código Python
+        run: python -m compileall -q -x "node_modules|frontend|\\.git" .
+
       - name: Comprobar recopilación de pruebas
         run: python -m pytest --collect-only -q
 

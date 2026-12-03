@@ -11,7 +11,7 @@ LIVE y TESTNET permanecen deshabilitados.
 import os
 import sys
 import asyncio
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Set, Tuple
 
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
@@ -832,17 +832,36 @@ async def _close_aiohttp_sessions() -> None:
         )
 
 
-async def _cancel_pending_tasks() -> None:
-    """Cancela las tareas pendientes excepto la tarea actual."""
-    try:
-        loop = asyncio.get_running_loop()
-        tarea_actual = asyncio.current_task()
+_tareas_protegidas: Set["asyncio.Task[Any]"] = set()
 
-        tareas_pendientes = [
-            tarea
-            for tarea in asyncio.all_tasks(loop)
-            if tarea is not tarea_actual and not tarea.done()
-        ]
+
+def registrar_tarea_protegida(tarea: "asyncio.Task[Any]") -> None:
+    """Excluye una tarea de la cancelación masiva del apagado global.
+
+    El servidor API debe terminar por su propio mecanismo de salida; si el
+    shutdown lo cancela, el proceso acaba con CancelledError sin apagado limpio.
+    """
+    _tareas_protegidas.add(tarea)
+    tarea.add_done_callback(_tareas_protegidas.discard)
+
+
+def _seleccionar_tareas_cancelables() -> List["asyncio.Task[Any]"]:
+    """Devuelve las tareas pendientes salvo la actual y las protegidas."""
+    tarea_actual = asyncio.current_task()
+
+    return [
+        tarea
+        for tarea in asyncio.all_tasks(asyncio.get_running_loop())
+        if tarea is not tarea_actual
+        and not tarea.done()
+        and tarea not in _tareas_protegidas
+    ]
+
+
+async def _cancel_pending_tasks() -> None:
+    """Cancela las tareas pendientes que no estén protegidas."""
+    try:
+        tareas_pendientes = _seleccionar_tareas_cancelables()
 
         if not tareas_pendientes:
             return

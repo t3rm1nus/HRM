@@ -99,7 +99,7 @@ def generate_features(df: pd.DataFrame, symbol: str = None) -> pd.DataFrame:
     if len(features.columns) > 52:
         features = features[features.columns[:52]]
 
-    features = features.fillna(method='ffill').fillna(0).replace([np.inf, -np.inf], 0)
+    features = features.ffill().fillna(0).replace([np.inf, -np.inf], 0)
     print(f"   ✅ generate_features(): {len(features.columns)} features generadas")
     return features
 

@@ -107,7 +107,7 @@ def validate_ohlcv_data(df: pd.DataFrame) -> pd.DataFrame:
         df[col] = df[col].apply(safe_float_conversion)
         
         # Rellenar valores None con el valor anterior válido
-        df[col] = df[col].fillna(method='ffill')
+        df[col] = df[col].ffill()
         
         # Si aún hay NaN al inicio, usar interpolación
         if df[col].isna().any():

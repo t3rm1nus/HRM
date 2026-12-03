@@ -90,13 +90,13 @@ def integrate_features_with_l2(technical_indicators: dict, l3_context: dict) -> 
                                 else:  # ETHUSDT
                                     ratio = symbol_close / other_close
                                     
-                                enriched_df['eth_btc_ratio'] = ratio.fillna(method='ffill').fillna(1.0)
+                                enriched_df['eth_btc_ratio'] = ratio.ffill().fillna(1.0)
                                 
                                 # Correlación con ventana mínima de datos válidos
                                 valid_mask = ~(symbol_close.isna() | other_close.isna())
                                 if valid_mask.sum() >= 5:  # Mínimo 5 puntos válidos
                                     corr = symbol_close.rolling(10, min_periods=5).corr(other_close)
-                                    enriched_df['rolling_corr_10'] = corr.fillna(method='ffill')
+                                    enriched_df['rolling_corr_10'] = corr.ffill()
                                 else:
                                     enriched_df['rolling_corr_10'] = pd.NA
                                     

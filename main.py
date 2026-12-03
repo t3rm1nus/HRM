@@ -38,6 +38,7 @@ from orquestacion.coordinacion_estado import (
 from orquestacion.modelos import EstadoEjecucion
 from orquestacion.servidor_uvicorn import ServidorUvicornHRM
 from orquestacion.seguridad_modo import aplicar_politica_modo_live, determinar_modo_operacion
+from system.shutdown_manager import registrar_tarea_protegida
 
 
 async def ejecutar_runtime(evento_apagado: asyncio.Event, ejecucion: EstadoEjecucion) -> None:
@@ -85,6 +86,7 @@ async def ejecutar_runtime_con_api() -> None:
     evento_apagado = asyncio.Event()
     servidor = ServidorUvicornHRM(crear_configuracion_api(), evento_apagado)
     tarea_api = asyncio.create_task(servidor.serve())
+    registrar_tarea_protegida(tarea_api)
     try:
         await main(evento_apagado)
     finally:
