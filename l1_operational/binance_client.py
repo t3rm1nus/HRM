@@ -1,15 +1,22 @@
+
+"""Cliente de Binance para HRM: mercado real y ejecución controlada."""
+
 import asyncio
 import math
 import os
 import socket
 from collections.abc import Mapping
 from dataclasses import is_dataclass
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional
 
 import aiohttp
+
 try:
     import ccxt.async_support as ccxt
-except ImportError:  # PAPER y datos públicos REST no necesitan CCXT
+except ImportError:
+    # Los datos públicos REST no necesitan CCXT.
     ccxt = None
 
 from core.logging import logger
@@ -19,14 +26,10 @@ class BinanceClient:
     """
     Cliente de Binance para HRM.
 
-    Responsabilidades:
-    - Obtener datos públicos reales de Binance.
-    - Consultar balances de cuenta.
-    - Gestionar órdenes cuando el modo lo permite.
-    - Delegar la ejecución PAPER en SimulatedExchangeClient.
-    - Gestionar correctamente los recursos asíncronos.
-
-    PAPER nunca ejecuta órdenes reales.
+    - Obtiene datos públicos reales de Binance, también en PAPER.
+    - Consulta balances y gestiona órdenes cuando el modo lo permite.
+    - Delega la ejecución PAPER en SimulatedExchangeClient.
+    - No genera ni sustituye datos de mercado por valores sintéticos.
     """
 
     CLAVES_CONFIG_TIPADA = {
@@ -43,14 +46,17 @@ class BinanceClient:
     TIMEFRAMES_VALIDOS = {
         "1m", "3m", "5m", "15m", "30m",
         "1h", "2h", "4h", "6h", "8h",
-        "12h", "1d", "3d", "1w", "1M"
+        "12h", "1d", "3d", "1w"
     }
+
+    MAX_INTENTOS_HTTP = 3
+    MAX_ESPERA_REINTENTO = 10
 
     def __init__(
         self,
         config_dict: Optional[dict] = None,
         mode: Optional[str] = None,
-        simulated_client=None
+        simulated_client=None,
     ):
         self.config = self._cargar_configuracion(config_dict)
 
@@ -71,12 +77,34 @@ class BinanceClient:
         logger.info(
             "BinanceClient inicializado: modo={}, paper={}",
             self.mode,
-            self.paper_mode
+            self.paper_mode,
         )
 
     # ------------------------------------------------------------------
     # CONFIGURACIÓN
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _convertir_bool(valor: Any, defecto: bool = False) -> bool:
+        if valor is None:
+            return defecto
+
+        if isinstance(valor, bool):
+            return valor
+
+        if isinstance(valor, (int, float)):
+            return bool(valor)
+
+        if isinstance(valor, str):
+            normalizado = valor.strip().lower()
+
+            if normalizado in {"true", "1", "yes", "y", "si", "sí", "on"}:
+                return True
+
+            if normalizado in {"false", "0", "no", "n", "off", ""}:
+                return False
+
+        raise ValueError(f"Valor booleano de configuración no válido: {valor!r}")
 
     @staticmethod
     def _cargar_configuracion(config_dict: Optional[dict]) -> dict:
@@ -89,30 +117,61 @@ class BinanceClient:
         configuracion = {
             "BINANCE_API_KEY": os.getenv("BINANCE_API_KEY", ""),
             "BINANCE_API_SECRET": os.getenv("BINANCE_API_SECRET", ""),
-            "USE_TESTNET": os.getenv(
-                "USE_TESTNET", "false"
-            ).lower() == "true",
-            "PAPER_MODE": os.getenv(
-                "PAPER_MODE", "true"
-            ).lower() == "true"
+            "USE_TESTNET": BinanceClient._convertir_bool(
+                os.getenv("USE_TESTNET", "false")
+            ),
+            "PAPER_MODE": BinanceClient._convertir_bool(
+                os.getenv("PAPER_MODE", "true")
+            ),
         }
 
-        configuracion.update(
-            BinanceClient._convertir_config_a_diccionario(config_dict)
+        externa = BinanceClient._convertir_config_a_diccionario(config_dict)
+
+        # Las claves de configuración explícitas tienen prioridad sobre .env.
+        configuracion.update(externa)
+
+        configuracion["PAPER_MODE"] = BinanceClient._convertir_bool(
+            configuracion.get("PAPER_MODE"), defecto=True
+        )
+        configuracion["USE_TESTNET"] = BinanceClient._convertir_bool(
+            configuracion.get("USE_TESTNET"), defecto=False
         )
 
         return configuracion
 
     @staticmethod
     def _convertir_config_a_diccionario(config_externa: Any) -> dict:
-        if not config_externa:
+        if config_externa is None:
             return {}
 
         if isinstance(config_externa, Mapping):
             return dict(config_externa)
 
         if is_dataclass(config_externa):
-            return BinanceClient._extraer_claves_de_config_tipada(config_externa)
+            return BinanceClient._extraer_claves_de_config_tipada(
+                config_externa
+            )
+
+        # Compatibilidad con modelos Pydantic.
+        model_dump = getattr(config_externa, "model_dump", None)
+        if callable(model_dump):
+            resultado = model_dump()
+            if isinstance(resultado, Mapping):
+                return dict(resultado)
+
+        # Compatibilidad con Pydantic v1.
+        dict_method = getattr(config_externa, "dict", None)
+        if callable(dict_method):
+            resultado = dict_method()
+            if isinstance(resultado, Mapping):
+                return dict(resultado)
+
+        # Compatibilidad con objetos de configuración simples.
+        atributos = BinanceClient._extraer_claves_de_config_tipada(
+            config_externa
+        )
+        if atributos:
+            return atributos
 
         raise TypeError(
             "Configuración de Binance no soportada: "
@@ -121,11 +180,17 @@ class BinanceClient:
 
     @staticmethod
     def _extraer_claves_de_config_tipada(config_tipada: Any) -> dict:
-        return {
-            clave_binance: getattr(config_tipada, atributo)
-            for atributo, clave_binance in BinanceClient.CLAVES_CONFIG_TIPADA.items()
-            if hasattr(config_tipada, atributo)
-        }
+        resultado = {}
+
+        for atributo, clave_binance in BinanceClient.CLAVES_CONFIG_TIPADA.items():
+            if hasattr(config_tipada, atributo):
+                resultado[clave_binance] = getattr(config_tipada, atributo)
+            elif hasattr(config_tipada, clave_binance):
+                resultado[clave_binance] = getattr(
+                    config_tipada, clave_binance
+                )
+
+        return resultado
 
     def _normalizar_modo(self, mode: Optional[str]) -> str:
         if mode:
@@ -161,14 +226,15 @@ class BinanceClient:
         api_key = self.config.get("BINANCE_API_KEY", "")
         api_secret = self.config.get("BINANCE_API_SECRET", "")
 
-        usar_testnet = self.mode == "testnet"
-
-        # PAPER solo necesita endpoints públicos REST; no crea un cliente
-        # autenticado ni depende de claves privadas para consultar el mercado.
+        # PAPER solo necesita endpoints públicos REST.
         if self.paper_mode:
             return
+
         if ccxt is None:
-            raise ImportError("CCXT es necesario para operaciones privadas; instálalo desde requirements.txt")
+            raise ImportError(
+                "CCXT es necesario para operaciones privadas; "
+                "instálalo desde requirements.txt"
+            )
 
         opciones = {
             "apiKey": api_key,
@@ -177,8 +243,10 @@ class BinanceClient:
             "timeout": 15000,
             "options": {"defaultType": "spot"},
         }
+
         self.exchange = ccxt.binance(opciones)
-        if usar_testnet:
+
+        if self.mode == "testnet":
             self.exchange.set_sandbox_mode(True)
 
     # ------------------------------------------------------------------
@@ -190,7 +258,7 @@ class BinanceClient:
             return self.simulated_client
 
         from l1_operational.simulated_exchange_client import (
-            SimulatedExchangeClient
+            SimulatedExchangeClient,
         )
 
         cliente = SimulatedExchangeClient._instance
@@ -223,19 +291,19 @@ class BinanceClient:
                 family=socket.AF_INET,
                 ttl_dns_cache=300,
                 limit=30,
-                enable_cleanup_closed=True
+                enable_cleanup_closed=True,
             )
 
             timeout = aiohttp.ClientTimeout(
                 total=15,
                 connect=5,
-                sock_read=10
+                sock_read=10,
             )
 
             self._http_session = aiohttp.ClientSession(
                 connector=conector,
                 timeout=timeout,
-                trust_env=True
+                trust_env=True,
             )
 
             logger.info("Sesión HTTP pública inicializada")
@@ -250,6 +318,9 @@ class BinanceClient:
         ):
             await self._inicializar_sesion_http()
 
+        if self._closed:
+            raise RuntimeError("BinanceClient está cerrado")
+
     async def __aenter__(self):
         await self._asegurar_sesion()
         return self
@@ -258,22 +329,20 @@ class BinanceClient:
         await self.close()
 
     async def close(self) -> None:
-        if self._closed:
-            return
+        async with self._session_lock:
+            if self._closed:
+                return
 
-        self._closed = True
+            self._closed = True
 
-        if self._http_session and not self._http_session.closed:
-            await self._http_session.close()
+            if self._http_session and not self._http_session.closed:
+                await self._http_session.close()
 
-        for exchange in (self.exchange,):
-            if exchange is not None:
-                try:
-                    await exchange.close()
-                except Exception:
-                    logger.exception(
-                        "Error cerrando conexión CCXT"
-                    )
+        if self.exchange is not None:
+            try:
+                await self.exchange.close()
+            except Exception:
+                logger.exception("Error cerrando conexión CCXT")
 
         logger.info("BinanceClient cerrado")
 
@@ -291,17 +360,144 @@ class BinanceClient:
     @staticmethod
     def _validar_numero_positivo(
         valor: float,
-        nombre: str
+        nombre: str,
     ) -> float:
         try:
             numero = float(valor)
         except (TypeError, ValueError):
-            raise ValueError(f"{nombre} debe ser numérico")
+            raise ValueError(f"{nombre} debe ser numérico") from None
 
         if not math.isfinite(numero) or numero <= 0:
             raise ValueError(f"{nombre} debe ser positivo y finito")
 
         return numero
+
+    @staticmethod
+    def _obtener_espera_reintento(respuesta) -> float:
+        """Respeta Retry-After cuando Binance lo proporciona."""
+        valor = respuesta.headers.get("Retry-After")
+
+        if valor:
+            try:
+                return min(
+                    max(float(valor), 0.0),
+                    BinanceClient.MAX_ESPERA_REINTENTO,
+                )
+            except ValueError:
+                try:
+                    fecha = parsedate_to_datetime(valor)
+                    if fecha.tzinfo is None:
+                        fecha = fecha.replace(tzinfo=timezone.utc)
+
+                    segundos = (
+                        fecha - datetime.now(timezone.utc)
+                    ).total_seconds()
+
+                    return min(
+                        max(segundos, 0.0),
+                        BinanceClient.MAX_ESPERA_REINTENTO,
+                    )
+                except (TypeError, ValueError, OverflowError):
+                    pass
+
+        return 1.0
+
+    # ------------------------------------------------------------------
+    # PETICIONES PÚBLICAS REST
+    # ------------------------------------------------------------------
+
+    async def _solicitud_publica(
+        self,
+        endpoint: str,
+        parametros: dict,
+    ):
+        """
+        Ejecuta una petición pública REST.
+
+        Reintenta errores transitorios de red y respuestas HTTP 5xx.
+        No oculta errores de configuración, símbolos inválidos ni bloqueos
+        de Binance (HTTP 418/429).
+        """
+        await self._asegurar_sesion()
+
+        url = f"{self.URL_PUBLICA}/{endpoint.lstrip('/')}"
+
+        for intento in range(self.MAX_INTENTOS_HTTP):
+            await self._asegurar_sesion()
+
+            try:
+                async with self._http_session.get(
+                    url,
+                    params=parametros,
+                ) as respuesta:
+
+                    if respuesta.status in {418, 429}:
+                        contenido = await respuesta.text()
+                        raise RuntimeError(
+                            f"Binance HTTP {respuesta.status}: "
+                            f"{contenido[:300]}"
+                        )
+
+                    if respuesta.status >= 500:
+                        contenido = await respuesta.text()
+
+                        if intento == self.MAX_INTENTOS_HTTP - 1:
+                            raise RuntimeError(
+                                f"Binance HTTP {respuesta.status}: "
+                                f"{contenido[:300]}"
+                            )
+
+                        espera = min(
+                            2 ** intento,
+                            self.MAX_ESPERA_REINTENTO,
+                        )
+                        logger.warning(
+                            "Binance HTTP {} en {}. Reintento en {} s",
+                            respuesta.status,
+                            endpoint,
+                            espera,
+                        )
+                        await asyncio.sleep(espera)
+                        continue
+
+                    if respuesta.status != 200:
+                        contenido = await respuesta.text()
+                        raise RuntimeError(
+                            f"Binance HTTP {respuesta.status}: "
+                            f"{contenido[:300]}"
+                        )
+
+                    try:
+                        return await respuesta.json()
+                    except (aiohttp.ContentTypeError, ValueError) as error:
+                        raise RuntimeError(
+                            f"Binance devolvió JSON inválido en {endpoint}"
+                        ) from error
+
+            except (aiohttp.ClientError, asyncio.TimeoutError):
+                if intento == self.MAX_INTENTOS_HTTP - 1:
+                    logger.exception(
+                        "Falló la petición pública Binance: {}",
+                        endpoint,
+                    )
+                    raise
+
+                espera = min(
+                    2 ** intento,
+                    self.MAX_ESPERA_REINTENTO,
+                )
+
+                logger.warning(
+                    "Error de red consultando Binance {}. "
+                    "Reintento en {} s",
+                    endpoint,
+                    espera,
+                )
+                await asyncio.sleep(espera)
+
+        raise RuntimeError(
+            f"No se pudo completar la petición pública: {endpoint}"
+        )
 
     # ------------------------------------------------------------------
     # DATOS DE MERCADO
@@ -311,7 +507,7 @@ class BinanceClient:
         self,
         symbol: str,
         timeframe: str = "1m",
-        limit: int = 50
+        limit: int = 50,
     ) -> list:
         symbol = self._validar_simbolo(symbol)
 
@@ -326,110 +522,81 @@ class BinanceClient:
         if not 1 <= limit <= 1000:
             raise ValueError("limit debe estar entre 1 y 1000")
 
-        await self._asegurar_sesion()
-
-        return await self._obtener_klines_reales(
-            symbol,
-            timeframe,
-            limit
+        datos = await self._solicitud_publica(
+            "klines",
+            {
+                "symbol": symbol,
+                "interval": timeframe,
+                "limit": limit,
+            },
         )
 
-    async def _obtener_klines_reales(
-        self,
-        symbol: str,
-        timeframe: str,
-        limit: int
-    ) -> list:
-        url = f"{self.URL_PUBLICA}/klines"
+        if not isinstance(datos, list):
+            raise RuntimeError(
+                f"Binance devolvió klines con formato inválido para {symbol}"
+            )
 
-        parametros = {
-            "symbol": symbol,
-            "interval": timeframe,
-            "limit": limit
-        }
+        # Una vela estándar de Binance contiene 12 campos.
+        for indice, vela in enumerate(datos):
+            if not isinstance(vela, (list, tuple)) or len(vela) < 12:
+                raise RuntimeError(
+                    f"Vela OHLCV inválida recibida de Binance "
+                    f"({symbol}, posición {indice})"
+                )
 
-        for intento in range(3):
             try:
-                await self._asegurar_sesion()
+                timestamp = int(vela[0])
+                open_price = self._validar_numero_positivo(
+                    vela[1], "open"
+                )
+                high_price = self._validar_numero_positivo(
+                    vela[2], "high"
+                )
+                low_price = self._validar_numero_positivo(
+                    vela[3], "low"
+                )
+                close_price = self._validar_numero_positivo(
+                    vela[4], "close"
+                )
+                volume = float(vela[5])
 
-                async with self._http_session.get(
-                    url,
-                    params=parametros
-                ) as respuesta:
+                if timestamp < 0:
+                    raise ValueError("timestamp negativo")
 
-                    if respuesta.status == 429:
-                        raise RuntimeError(
-                            "Binance ha limitado las peticiones"
-                        )
+                if not math.isfinite(volume) or volume < 0:
+                    raise ValueError("volume no válido")
 
-                    if respuesta.status != 200:
-                        contenido = await respuesta.text()
+                if high_price < max(open_price, close_price, low_price):
+                    raise ValueError("high incoherente")
 
-                        raise RuntimeError(
-                            f"Binance HTTP {respuesta.status}: "
-                            f"{contenido[:300]}"
-                        )
+                if low_price > min(open_price, close_price, high_price):
+                    raise ValueError("low incoherente")
 
-                    datos = await respuesta.json()
+            except (TypeError, ValueError, OverflowError) as error:
+                raise RuntimeError(
+                    f"Binance devolvió una vela inválida para {symbol}: "
+                    f"{error}"
+                ) from error
 
-                    if not isinstance(datos, list):
-                        raise RuntimeError(
-                            "Respuesta OHLCV no válida"
-                        )
-
-                    return datos
-
-            except (aiohttp.ClientError, asyncio.TimeoutError):
-                if intento == 2:
-                    logger.exception(
-                        "No se pudieron obtener klines de {}",
-                        symbol
-                    )
-                    raise
-
-                await asyncio.sleep(2 ** intento)
-
-        raise RuntimeError("No se pudieron obtener datos OHLCV")
+        return datos
 
     async def get_ticker_price(self, symbol: str) -> float:
         symbol = self._validar_simbolo(symbol)
 
-        await self._asegurar_sesion()
+        datos = await self._solicitud_publica(
+            "ticker/price",
+            {"symbol": symbol},
+        )
 
-        url = f"{self.URL_PUBLICA}/ticker/price"
-
-        try:
-            async with self._http_session.get(
-                url,
-                params={"symbol": symbol}
-            ) as respuesta:
-
-                if respuesta.status != 200:
-                    contenido = await respuesta.text()
-
-                    raise RuntimeError(
-                        f"Error obteniendo precio: "
-                        f"HTTP {respuesta.status}: {contenido[:300]}"
-                    )
-
-                datos = await respuesta.json()
-
-                if not isinstance(datos, dict) or "price" not in datos:
-                    raise RuntimeError(
-                        "Respuesta de ticker inválida"
-                    )
-
-                return self._validar_numero_positivo(
-                    datos["price"],
-                    "Precio de mercado"
-                )
-
-        except Exception:
-            logger.exception(
-                "Error obteniendo precio de {}",
-                symbol
+        if not isinstance(datos, dict) or "price" not in datos:
+            raise RuntimeError(
+                f"Respuesta de ticker inválida para {symbol}"
             )
-            raise
+
+        return self._validar_numero_positivo(
+            datos["price"],
+            "Precio de mercado",
+        )
 
     async def _get_real_price(self, symbol: str) -> float:
         return await self.get_ticker_price(symbol)
@@ -438,12 +605,12 @@ class BinanceClient:
         self,
         symbol: str,
         timeframe: str,
-        limit: int
+        limit: int,
     ) -> list:
         return await self.get_klines(
             symbol,
             timeframe,
-            limit
+            limit,
         )
 
     # ------------------------------------------------------------------
@@ -457,7 +624,6 @@ class BinanceClient:
 
         try:
             balance = await self.exchange.fetch_balance()
-
             resultado = {}
 
             for tipo in ("free", "used"):
@@ -465,6 +631,11 @@ class BinanceClient:
 
                 for activo, cantidad in activos.items():
                     cantidad = float(cantidad or 0)
+
+                    if not math.isfinite(cantidad):
+                        raise RuntimeError(
+                            f"Balance no válido recibido para {activo}"
+                        )
 
                     if cantidad > 0:
                         resultado[activo] = (
@@ -483,20 +654,19 @@ class BinanceClient:
 
     def force_reset(
         self,
-        initial_balances: Optional[Dict[str, float]] = None
+        initial_balances: Optional[Dict[str, float]] = None,
     ) -> None:
         if not self.paper_mode:
             raise RuntimeError(
                 "force_reset solamente está permitido en PAPER"
             )
 
-        cliente = self._obtener_cliente_simulado()
-
         if initial_balances is None:
             raise ValueError(
                 "Es obligatorio indicar los balances iniciales"
             )
 
+        cliente = self._obtener_cliente_simulado()
         cliente.force_reset(initial_balances)
 
     # ------------------------------------------------------------------
@@ -509,17 +679,15 @@ class BinanceClient:
         side: str,
         quantity: float,
         stop_price: float,
-        limit_price: Optional[float] = None
+        limit_price: Optional[float] = None,
     ) -> Dict[str, Any]:
 
         symbol = self._validar_simbolo(symbol)
         quantity = self._validar_numero_positivo(
-            quantity,
-            "quantity"
+            quantity, "quantity"
         )
         stop_price = self._validar_numero_positivo(
-            stop_price,
-            "stop_price"
+            stop_price, "stop_price"
         )
 
         side = side.lower()
@@ -536,8 +704,7 @@ class BinanceClient:
 
         if limit_price is not None:
             limit_price = self._validar_numero_positivo(
-                limit_price,
-                "limit_price"
+                limit_price, "limit_price"
             )
 
             return await self.exchange.create_order(
@@ -548,8 +715,8 @@ class BinanceClient:
                 limit_price,
                 {
                     "stopPrice": stop_price,
-                    "timeInForce": "GTC"
-                }
+                    "timeInForce": "GTC",
+                },
             )
 
         return await self.exchange.create_order(
@@ -558,15 +725,13 @@ class BinanceClient:
             side,
             quantity,
             None,
-            {
-                "stopPrice": stop_price
-            }
+            {"stopPrice": stop_price},
         )
 
     async def cancel_order(
         self,
         symbol: str,
-        order_id: str
+        order_id: str,
     ) -> bool:
 
         symbol = self._validar_simbolo(symbol)
@@ -578,10 +743,7 @@ class BinanceClient:
             return False
 
         try:
-            await self.exchange.cancel_order(
-                order_id,
-                symbol
-            )
+            await self.exchange.cancel_order(order_id, symbol)
             return True
 
         except ccxt.OrderNotFound:
@@ -590,13 +752,13 @@ class BinanceClient:
         except Exception:
             logger.exception(
                 "Error cancelando orden {}",
-                order_id
+                order_id,
             )
             raise
 
     async def get_open_orders(
         self,
-        symbol: Optional[str] = None
+        symbol: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
 
         if self.paper_mode:
@@ -619,17 +781,15 @@ class BinanceClient:
         quantity: float,
         price: float,
         stop_price: Optional[float] = None,
-        order_type: str = "LIMIT"
+        order_type: str = "LIMIT",
     ) -> Dict[str, Any]:
 
         symbol = self._validar_simbolo(symbol)
         quantity = self._validar_numero_positivo(
-            quantity,
-            "quantity"
+            quantity, "quantity"
         )
         price = self._validar_numero_positivo(
-            price,
-            "price"
+            price, "price"
         )
 
         side = side.lower()
@@ -654,13 +814,13 @@ class BinanceClient:
                 symbol=symbol,
                 side=side.upper(),
                 qty=quantity,
-                market_price=price
+                market_price=price,
             )
 
             return {
                 **resultado,
                 "status": "filled",
-                "simulated": True
+                "simulated": True,
             }
 
         if order_type == "LIMIT":
@@ -669,14 +829,14 @@ class BinanceClient:
                 "limit",
                 side,
                 quantity,
-                price
+                price,
             )
 
         return await self.exchange.create_order(
             symbol,
             "market",
             side,
-            quantity
+            quantity,
         )
 
     # ------------------------------------------------------------------
