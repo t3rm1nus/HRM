@@ -82,60 +82,32 @@ def safe_float_conversion(value: Any) -> Optional[float]:
     return None
 
 def validate_ohlcv_data(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Valida y limpia un DataFrame con datos OHLCV.
-    
-    Args:
-        df: DataFrame con columnas ['open', 'high', 'low', 'close', 'volume']
-        
-    Returns:
-        DataFrame limpio y validado
-    """
+    """Valida OHLCV sin interpolar ni inventar precios o volúmenes."""
+    if not isinstance(df, pd.DataFrame):
+        raise TypeError("OHLCV debe ser un pandas.DataFrame")
     if df.empty:
-        logger.warning("DataFrame vacío recibido")
-        return df
-    
-    # Asegurar que las columnas numéricas sean float
-    numeric_cols = ['open', 'high', 'low', 'close', 'volume']
-    existing_cols = [col for col in numeric_cols if col in df.columns]
-    
-    for col in existing_cols:
-        # Convertir a string primero para manejar mixed types
-        df[col] = df[col].astype(str)
-        
-        # Convertir a float usando safe_float_conversion
-        df[col] = df[col].apply(safe_float_conversion)
-        
-        # Rellenar valores None con el valor anterior válido
-        df[col] = df[col].ffill()
-        
-        # Si aún hay NaN al inicio, usar interpolación
-        if df[col].isna().any():
-            df[col] = df[col].interpolate()
-        
-        # Último recurso: rellenar con 0 (para volumen) o precio medio
-        if df[col].isna().any():
-            if col == 'volume':
-                df[col] = df[col].fillna(0)
-            else:
-                # Para precios, usar la media de la serie
-                mean_price = df[col].mean()
-                if not np.isnan(mean_price):
-                    df[col] = df[col].fillna(mean_price)
-                else:
-                    # Si no hay datos válidos, usar un precio por defecto
-                    default_price = 50000 if 'BTC' in str(df.index.name) else 3000
-                    df[col] = df[col].fillna(default_price)
-                    logger.warning(f"Usando precio por defecto {default_price} para {col}")
-    
-    # Validar que high >= low, close entre high y low, etc.
-    if all(col in df.columns for col in ['open', 'high', 'low', 'close']):
-        # Corregir inconsistencias básicas
-        df['high'] = np.maximum(df['high'], df[['open', 'close']].max(axis=1))
-        df['low'] = np.minimum(df['low'], df[['open', 'close']].min(axis=1))
-    
-    logger.info(f"DataFrame validado: {len(df)} filas, columnas: {list(df.columns)}")
-    return df
+        return df.copy()
+    required = ["open", "high", "low", "close", "volume"]
+    faltantes = [col for col in required if col not in df.columns]
+    if faltantes:
+        raise ValueError(f"Faltan columnas OHLCV: {faltantes}")
+    resultado = df.copy()
+    for columna in required:
+        resultado[columna] = pd.to_numeric(resultado[columna], errors="coerce")
+        if resultado[columna].isna().any() or not np.isfinite(resultado[columna]).all():
+            raise ValueError(f"OHLCV contiene valores inválidos en {columna}")
+    if (resultado[["open", "high", "low", "close"]] <= 0).any().any():
+        raise ValueError("Los precios OHLC deben ser positivos")
+    if (resultado["volume"] < 0).any():
+        raise ValueError("El volumen no puede ser negativo")
+    if (resultado["high"] < resultado[["open", "close", "low"]].max(axis=1)).any():
+        raise ValueError("Máximo OHLC inconsistente")
+    if (resultado["low"] > resultado[["open", "close", "high"]].min(axis=1)).any():
+        raise ValueError("Mínimo OHLC inconsistente")
+    if resultado.index.has_duplicates or not resultado.index.is_monotonic_increasing:
+        raise ValueError("Índice temporal duplicado o desordenado")
+    return resultado
+
 
 def calculate_safe_indicators(df: pd.DataFrame, symbol: str = "") -> Dict[str, float]:
     """

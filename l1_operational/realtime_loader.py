@@ -1,163 +1,129 @@
+"""Carga OHLCV y mantiene streams públicos de Binance con reconexión."""
+
 import asyncio
+import json
+from datetime import datetime, timezone
+from typing import Dict, Optional
+
 import pandas as pd
-import socket
-from typing import Dict, Any
+import websockets
+
 from core.logging import logger
-from comms.config import config
-from binance import AsyncClient, BinanceSocketManager
+from comms.message_bus import Message, MessageBus
+from .binance_client import BinanceClient
+from .data_feed import DataFeed
+
 
 class RealTimeDataLoader:
-    # Mismo tamaño que el warmup (VELAS_WARMUP) y mayor que la ventana de 360 velas de L3.
-    VELAS_TIEMPO_REAL = 400
+    """Orquesta snapshots históricos y eventos WebSocket de mercado."""
 
-    def __init__(self, config_dict: dict):
-        self.config = config_dict
-        self.symbols = self.config.get("SYMBOLS", ["BTCUSDT", "ETHUSDT"])
-        self.binance_client = None
-        self.bm = None
+    VELAS_TIEMPO_REAL = 400
+    URL_WEBSOCKET = "wss://stream.binance.com:9443/ws"
+
+    def __init__(self, config_dict=None, cliente=None, message_bus: Optional[MessageBus] = None):
+        self.config = config_dict or {}
+        self.symbols = [str(s).replace("/", "").upper() for s in self.config.get("SYMBOLS", ["BTCUSDT", "ETHUSDT"])]
+        self.binance_client = cliente or BinanceClient({**self.config, "PAPER_MODE": True})
+        self._propietario_cliente = cliente is None
+        self.data_feed = DataFeed(self.config, cliente=self.binance_client)
+        self.message_bus = message_bus
         self._closed = False
         self._stream_tasks = []
-        logger.info("✅ RealTimeDataLoader inicializado")
+        self.estado_conexion = {simbolo: "DISCONNECTED" for simbolo in self.symbols}
+        self.ultima_recepcion = {}
 
-    async def _init_binance(self):
-        """Inicializa el cliente de Binance de forma segura"""
-        if not self.binance_client:
-            # ✅ CRITICAL: Market Data SIEMPRE desde mainnet o feed externo
-            # Configurar cliente para datos de mercado en mainnet (sin API keys)
-            self.binance_client = await AsyncClient.create()
-            self.bm = BinanceSocketManager(self.binance_client)
-            logger.info("✅ Cliente de datos de mercado configurado en mainnet (sin API keys)")
-
-    async def close(self):
-        """Cierra apropiadamente las conexiones"""
-        if not self._closed:
-            try:
-                # Cancelar tareas de stream
-                for task in self._stream_tasks:
-                    task.cancel()
-                if self.binance_client:
-                    await self.binance_client.close_connection()
-                self._closed = True
-                logger.info("✅ RealTimeDataLoader cerrado correctamente")
-            except Exception as e:
-                logger.error(f"❌ Error cerrando RealTimeDataLoader: {e}")
-
-    async def start_realtime(self):
-        """Inicia streams WebSocket para todos los símbolos"""
-        await self._init_binance()
-        
-        for symbol in self.symbols:
-            task = asyncio.create_task(self._handle_kline_stream(symbol, '1m'))
-            self._stream_tasks.append(task)
-            logger.info(f"✅ Stream iniciado para {symbol}")
-
-        logger.info("✅ Todos los streams WebSocket iniciados")
-
-    async def _handle_kline_stream(self, symbol: str, interval: str):
-        """Maneja el stream de kline para un símbolo"""
-        try:
-            ts = self.bm.kline_socket(symbol=symbol, interval=interval)
-            async with ts as tscm:
-                while not self._closed:
-                    res = await tscm.recv()
-                    kline = res['k']
-                    logger.debug(f"📊 Kline recibido para {symbol}: "
-                                f"Open={kline['o']}, High={kline['h']}, Low={kline['l']}, "
-                                f"Close={kline['c']}, Volume={kline['v']}, Cerrado={kline['x']}")
-                    
-                    # TODO: Implementar lógica para procesar el kline en tiempo real
-                    # Por ejemplo: actualizar el datafeed, generar señales, etc.
-                    
-        except Exception as e:
-            logger.opt(exception=True).error(f"❌ Error en stream de {symbol}: {str(e)}")
-
-    async def fetch_realtime_data(self, symbol: str, timeframe: str = '1m', limit: int = 200) -> pd.DataFrame:
-        """
-        Obtiene datos OHLCV en tiempo real para un símbolo.
-        Usa aiohttp directamente con manejo correcto de sesiones.
-        """
-        import aiohttp
-        
-        url = f"https://api.binance.com/api/v3/klines"
-        params = {'symbol': symbol.upper(), 'interval': timeframe, 'limit': limit}
-        
-        try:
-            # ✅ CRITICAL FIX: Crear sesión en el método y cerrarla correctamente
-            # Usar async with para garantizar cierre de sesión
-            connector = aiohttp.TCPConnector(family=socket.AF_INET, limit=10)
-            timeout = aiohttp.ClientTimeout(total=30, connect=10, sock_read=10)
-            
-            async with aiohttp.ClientSession(connector=connector, timeout=timeout) as session:
-                async with session.get(url, params=params) as response:
-                    if response.status == 200:
-                        klines = await response.json()
-                        
-                        if isinstance(klines, list) and len(klines) > 0 and isinstance(klines[0], list):
-                            # Formatear datos
-                            if len(klines) > 0 and len(klines[0]) > 6:
-                                klines = [row[:6] for row in klines]
-                            
-                            df = pd.DataFrame(klines, columns=['timestamp', 'open', 'high', 'low', 'close', 'volume'])
-                            df['timestamp'] = pd.to_datetime(df['timestamp'], unit='ms')
-                            df.set_index('timestamp', inplace=True)
-                            for col in ['open', 'high', 'low', 'close', 'volume']:
-                                df[col] = df[col].astype(float)
-                            
-                            logger.debug(f"📊 Datos en tiempo real para {symbol}: shape={df.shape}")
-                            return df
-
-            logger.warning(f"⚠️ No se obtuvieron datos para {symbol}")
-            return pd.DataFrame()
-            
-        except Exception as e:
-            logger.opt(exception=True).error(f"❌ Error obteniendo datos en tiempo real para {symbol}: {str(e)} (detalle completo)")
-            return pd.DataFrame()
+    async def fetch_realtime_data(self, symbol: str, timeframe: str = "1m", limit: int = 200) -> pd.DataFrame:
+        """Obtiene snapshot REST real; el origen queda marcado como histórico."""
+        return await self.data_feed.fetch_ohlcv(symbol, timeframe, limit)
 
     async def get_realtime_data(self) -> Dict[str, pd.DataFrame]:
-        """
-        Obtiene datos en tiempo real para todos los símbolos.
-        """
-        try:
-            tasks = [self.fetch_realtime_data(symbol, limit=self.VELAS_TIEMPO_REAL) for symbol in self.symbols]
-            results = await asyncio.gather(*tasks, return_exceptions=True)
+        resultados = await asyncio.gather(
+            *(self.fetch_realtime_data(s, limit=self.VELAS_TIEMPO_REAL) for s in self.symbols),
+            return_exceptions=True,
+        )
+        return {
+            simbolo: resultado
+            for simbolo, resultado in zip(self.symbols, resultados)
+            if isinstance(resultado, pd.DataFrame) and not resultado.empty
+        }
 
-            market_data = {}
-            for symbol, result in zip(self.symbols, results):
-                if isinstance(result, pd.DataFrame) and not result.empty:
-                    market_data[symbol] = result
-                    logger.info(f"✅ Datos en tiempo real {symbol} shape: {result.shape}")
-                else:
-                    logger.warning(f"⚠️ No se obtuvieron datos para {symbol}")
+    async def start_realtime(self, timeframe: str = "1m"):
+        """Inicia un stream por símbolo; no declara conectado hasta recibir datos."""
+        if self._closed:
+            raise RuntimeError("RealTimeDataLoader está cerrado")
+        if self._stream_tasks:
+            return
+        for simbolo in self.symbols:
+            tarea = asyncio.create_task(self._mantener_stream(simbolo, timeframe))
+            self._stream_tasks.append(tarea)
 
-            return market_data
-        except Exception as e:
-            logger.opt(exception=True).error(f"❌ Error en get_realtime_data: {e}")
-            return {}
+    async def _mantener_stream(self, simbolo: str, timeframe: str):
+        """Reconecta con espera exponencial y marca explícitamente la desconexión."""
+        intento = 0
+        while not self._closed:
+            url = f"{self.URL_WEBSOCKET}/{simbolo.lower()}@kline_{timeframe}"
+            try:
+                async with websockets.connect(url, ping_interval=20, ping_timeout=20, close_timeout=5) as ws:
+                    intento = 0
+                    self.estado_conexion[simbolo] = "CONNECTED"
+                    async for mensaje in ws:
+                        if self._closed:
+                            break
+                        await self._procesar_evento(simbolo, timeframe, json.loads(mensaje))
+            except asyncio.CancelledError:
+                raise
+            except Exception as error:
+                self.estado_conexion[simbolo] = "DISCONNECTED"
+                logger.warning("WebSocket {} desconectado: {}", simbolo, error)
+                intento += 1
+                await asyncio.sleep(min(30, 2 ** min(intento, 5)))
+        self.estado_conexion[simbolo] = "DISCONNECTED"
 
-    async def simulate_realtime_data(self, historical_data: Dict[str, pd.DataFrame]) -> Dict[str, pd.DataFrame]:
-        """
-        Simula datos en tiempo real agregando ruido gaussiano a datos históricos.
-        Útil como alternativa temporal si WebSocket falla.
-        """
-        import numpy as np
-        simulated_data = {}
-        
-        for symbol, df in historical_data.items():
-            if df.empty:
-                simulated_data[symbol] = pd.DataFrame()
-                continue
-                
-            # Agregar ruido gaussiano pequeño a las columnas numéricas
-            noise = np.random.normal(0, 0.001, size=df.shape)
-            noisy_df = df.copy()
-            noisy_df[['open', 'high', 'low', 'close', 'volume']] += noisy_df[['open', 'high', 'low', 'close', 'volume']] * noise
-            
-            # Asegurar que high >= close >= low >= 0
-            noisy_df['high'] = np.maximum(noisy_df['high'], noisy_df['close'])
-            noisy_df['low'] = np.minimum(noisy_df['low'], noisy_df['close'])
-            noisy_df = noisy_df.clip(lower=0)
-            
-            simulated_data[symbol] = noisy_df
-            logger.debug(f"✅ Datos simulados para {symbol}: shape={noisy_df.shape}")
-            
-        return simulated_data
+    async def _procesar_evento(self, simbolo: str, timeframe: str, evento: dict):
+        """Valida un kline WebSocket y publica únicamente velas cerradas."""
+        kline = evento.get("k")
+        if not isinstance(kline, dict) or kline.get("s") != simbolo or kline.get("i") != timeframe:
+            raise ValueError("Evento WebSocket de Binance incompatible con símbolo/temporalidad")
+        recibido = datetime.now(timezone.utc)
+        self.ultima_recepcion[simbolo] = recibido
+        self.estado_conexion[simbolo] = "CONNECTED"
+        if not kline.get("x", False):
+            return
+        fila = [[kline.get("t"), kline.get("o"), kline.get("h"), kline.get("l"), kline.get("c"), kline.get("v")]]
+        from .market_data_validation import validar_ohlcv
+        df = validar_ohlcv(fila, simbolo, timeframe, origen="REALTIME")
+        if df.empty:
+            return
+        df.attrs["received_at"] = recibido.isoformat()
+        df.attrs["latency_ms"] = max(0, int(recibido.timestamp() * 1000) - int(kline.get("T", 0)))
+        if self.message_bus is not None:
+            await self.message_bus.publish(Message(
+                topic="market.data",
+                payload={
+                    "symbol": simbolo, "timeframe": timeframe,
+                    "timestamp": df.index[-1].isoformat(),
+                    "received_at": recibido.isoformat(),
+                    "source": "BINANCE", "data_type": "REALTIME",
+                    "is_closed": True, "latency_ms": df.attrs["latency_ms"],
+                    "ohlcv": df.iloc[-1].to_dict(),
+                },
+            ))
+
+    def datos_actualizados(self, simbolo: str, max_age_seconds: int = 90) -> bool:
+        """Indica si el stream está conectado y la última recepción no está obsoleta."""
+        recibido = self.ultima_recepcion.get(simbolo)
+        if self.estado_conexion.get(simbolo) != "CONNECTED" or recibido is None:
+            return False
+        return (datetime.now(timezone.utc) - recibido).total_seconds() <= max_age_seconds
+
+    async def close(self):
+        if self._closed:
+            return
+        self._closed = True
+        for tarea in self._stream_tasks:
+            tarea.cancel()
+        if self._stream_tasks:
+            await asyncio.gather(*self._stream_tasks, return_exceptions=True)
+        if self._propietario_cliente:
+            await self.binance_client.close()
+        logger.info("RealTimeDataLoader cerrado")

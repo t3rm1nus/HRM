@@ -11,7 +11,7 @@ from loguru import logger
 from typing import Optional, Any, Callable, Type, Union, Dict
 from dataclasses import asdict
 from .models import Signal, ExecutionReport, RiskAlert
-from comms.message_bus import MessageBus  # assuming comms/message_bus.py
+from comms.message_bus import Message, MessageBus
 
 
 class BusAdapterAsync:
@@ -38,6 +38,7 @@ class BusAdapterAsync:
         self.queue_signals: asyncio.Queue = asyncio.Queue()
         self.queue_reports: asyncio.Queue = asyncio.Queue()
         self.queue_alerts: asyncio.Queue = asyncio.Queue()
+        self.queue_market_data: asyncio.Queue = asyncio.Queue()
 
         # Colas de pendientes
         self._pending_reports = asyncio.Queue()
@@ -62,7 +63,7 @@ class BusAdapterAsync:
             except ImportError:
                 from l1_operational.realtime_loader import RealTimeDataLoader
 
-            self.data_loader = RealTimeDataLoader(self.state)
+            self.data_loader = RealTimeDataLoader(self.state, message_bus=self.bus)
             logger.info("[BusAdapterAsync] ✅ DataLoader para datos REALES inicializado correctamente")
         except ImportError as e:
             logger.warning(f"[BusAdapterAsync] ⚠️ No se encontró RealTimeDataLoader: {e}")
@@ -73,20 +74,27 @@ class BusAdapterAsync:
 
     async def start(self):
         """Suscribe handlers a los tópicos del bus"""
-        self.bus.subscribe("signals", self._enqueue_signal)
-        self.bus.subscribe("reports", self._enqueue_report)
-        self.bus.subscribe("alerts", self._enqueue_alert)
-        logger.info("[BusAdapterAsync] Suscrito a signals/reports/alerts")
+        await self.bus.subscribe("signals", self._enqueue_signal)
+        await self.bus.subscribe("reports", self._enqueue_report)
+        await self.bus.subscribe("alerts", self._enqueue_alert)
+        await self.bus.subscribe("market.data", self._enqueue_market_event)
+        if self.data_loader is not None:
+            await self.data_loader.start_realtime("1m")
+        logger.info("[BusAdapterAsync] Suscrito a señales, reportes, alertas y datos de mercado")
 
     # Handlers que meten en colas internas
+    async def _enqueue_market_event(self, message):
+        """Conserva los eventos de mercado validados para consumidores suscritos."""
+        await self.queue_market_data.put(message.payload)
+
     async def _enqueue_signal(self, message):
-        await self.queue_signals.put(message)
+        await self.queue_signals.put(message.payload)
 
     async def _enqueue_report(self, message):
-        await self.queue_reports.put(message)
+        await self.queue_reports.put(message.payload)
 
     async def _enqueue_alert(self, message):
-        await self.queue_alerts.put(message)
+        await self.queue_alerts.put(message.payload)
 
     # ----------------- CONSUMO -----------------
     async def consume_signal(self) -> Optional[Signal]:
@@ -114,7 +122,7 @@ class BusAdapterAsync:
             return None
         try:
             msg = await asyncio.wait_for(queue.get(), timeout=self.timeout)
-            instance = cls(**msg)
+            instance = cls(**(msg.payload if isinstance(msg, Message) else msg))
             logger.info(f"[BusAdapterAsync] {label} recibida: {getattr(instance, 'signal_id', getattr(instance, 'execution_id', getattr(instance, 'alert_id', 'unknown')))}")
             return instance
         except asyncio.TimeoutError:
@@ -136,7 +144,7 @@ class BusAdapterAsync:
 
     async def _publish_generic(self, topic: str, payload: dict, label: str):
         try:
-            await self.bus.publish(topic, payload)
+            await self.bus.publish(Message(topic=topic, payload=payload))
             logger.info(f"[BusAdapterAsync] {label} publicada en {topic}")
         except Exception as e:
             logger.error(f"[BusAdapterAsync] Error publicando {label} en {topic}: {e}")
@@ -177,7 +185,7 @@ class BusAdapterAsync:
     async def get_real_market_data(self, symbols: list) -> Dict[str, pd.DataFrame]:
         market_data = {}
         if not self.data_loader:
-            logger.warning("⚠️ DataLoader no disponible, usando datos simulados")
+            logger.error("DataLoader no disponible: datos de mercado no disponibles; no se usarán datos simulados")
             return market_data
 
         for symbol in symbols:

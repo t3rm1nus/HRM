@@ -7,7 +7,10 @@ from dataclasses import is_dataclass
 from typing import Any, Dict, List, Optional
 
 import aiohttp
-import ccxt.async_support as ccxt
+try:
+    import ccxt.async_support as ccxt
+except ImportError:  # PAPER y datos públicos REST no necesitan CCXT
+    ccxt = None
 
 from core.logging import logger
 
@@ -160,28 +163,23 @@ class BinanceClient:
 
         usar_testnet = self.mode == "testnet"
 
+        # PAPER solo necesita endpoints públicos REST; no crea un cliente
+        # autenticado ni depende de claves privadas para consultar el mercado.
+        if self.paper_mode:
+            return
+        if ccxt is None:
+            raise ImportError("CCXT es necesario para operaciones privadas; instálalo desde requirements.txt")
+
         opciones = {
             "apiKey": api_key,
             "secret": api_secret,
             "enableRateLimit": True,
             "timeout": 15000,
-            "options": {
-                "defaultType": "spot"
-            }
+            "options": {"defaultType": "spot"},
         }
-
         self.exchange = ccxt.binance(opciones)
-
         if usar_testnet:
             self.exchange.set_sandbox_mode(True)
-
-        self.public_exchange = ccxt.binance({
-            "enableRateLimit": True,
-            "timeout": 15000,
-            "options": {
-                "defaultType": "spot"
-            }
-        })
 
     # ------------------------------------------------------------------
     # CLIENTE SIMULADO
@@ -268,7 +266,7 @@ class BinanceClient:
         if self._http_session and not self._http_session.closed:
             await self._http_session.close()
 
-        for exchange in (self.exchange, self.public_exchange):
+        for exchange in (self.exchange,):
             if exchange is not None:
                 try:
                     await exchange.close()
