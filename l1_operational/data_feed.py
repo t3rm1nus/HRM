@@ -126,9 +126,32 @@ class DataFeed:
         )
 
         if not velas:
-            raise RuntimeError(
-                f"Binance no devolvió velas históricas para {simbolo}"
+            logger.warning(
+                "Binance no devolvió velas para {} ({})",
+                simbolo,
+                timeframe,
             )
+
+            df_vacio = pd.DataFrame(
+                columns=["open", "high", "low", "close", "volume"],
+                index=pd.DatetimeIndex(
+                    [],
+                    tz="UTC",
+                    name="timestamp",
+                ),
+            )
+
+            df_vacio.attrs.update({
+                "source": "BINANCE",
+                "data_type": "HISTORICAL",
+                "symbol": simbolo,
+                "timeframe": timeframe,
+                "is_closed": True,
+                "is_synthetic": False,
+                "received_at": datetime.now(timezone.utc).isoformat(),
+            })
+
+            return df_vacio
 
         # Binance devuelve 12 campos por kline:
         # open_time, open, high, low, close, volume,
@@ -160,9 +183,32 @@ class DataFeed:
         )
 
         if df.empty:
-            raise ValueError(
-                f"Las velas de {simbolo} no superaron la validación OHLCV"
+            logger.warning(
+                "No hay velas válidas disponibles para {} ({})",
+                simbolo,
+                timeframe,
             )
+
+            df_vacio = pd.DataFrame(
+                columns=["open", "high", "low", "close", "volume"],
+                index=pd.DatetimeIndex(
+                    [],
+                    tz="UTC",
+                    name="timestamp",
+                ),
+            )
+
+            df_vacio.attrs.update({
+                "source": "BINANCE",
+                "data_type": "HISTORICAL",
+                "symbol": simbolo,
+                "timeframe": timeframe,
+                "is_closed": True,
+                "is_synthetic": False,
+                "received_at": datetime.now(timezone.utc).isoformat(),
+            })
+
+            return df_vacio
 
         if not isinstance(df.index, pd.DatetimeIndex):
             raise TypeError(

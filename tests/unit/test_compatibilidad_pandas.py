@@ -39,15 +39,42 @@ def _crear_velas_sinteticas_con_hueco() -> pd.DataFrame:
 
 
 def _listar_archivos_de_produccion() -> list[Path]:
-    return [
-        ruta
-        for ruta in RAIZ_PROYECTO.rglob("*.py")
-        if not CARPETAS_EXCLUIDAS & set(ruta.relative_to(RAIZ_PROYECTO).parts)
-    ]
+    carpetas_excluidas = CARPETAS_EXCLUIDAS | {
+        ".venv",
+        "venv",
+        "env",
+        ".tox",
+        ".mypy_cache",
+        ".pytest_cache",
+        "__pycache__",
+        "site-packages",
+        "build",
+        "dist",
+    }
+
+    archivos = []
+
+    for ruta in RAIZ_PROYECTO.rglob("*.py"):
+        relativa = ruta.relative_to(RAIZ_PROYECTO)
+
+        if any(
+            parte in carpetas_excluidas
+            for parte in relativa.parts
+        ):
+            continue
+
+        archivos.append(ruta)
+
+    return archivos
 
 
 def _contiene_fillna_con_method(ruta: Path) -> bool:
-    arbol = ast.parse(ruta.read_text(encoding="utf-8-sig"))
+    arbol = ast.parse(
+        ruta.read_text(
+            encoding="utf-8-sig",
+            errors="replace",
+        )
+    )
     for nodo in ast.walk(arbol):
         if isinstance(nodo, ast.Call) and getattr(nodo.func, "attr", "") == "fillna":
             if any(argumento.arg == "method" for argumento in nodo.keywords):

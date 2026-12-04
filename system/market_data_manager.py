@@ -184,11 +184,11 @@ class MarketDataManager:
             )
 
         logger.info(
-            "MarketDataManager inicializado con %s símbolos",
+            "MarketDataManager inicializado con {} símbolos",
             len(self.symbols),
         )
         logger.info(
-            "Estrategia: %s | Caché: %ss | Reintentos: %s",
+            "Estrategia: {} | Caché: {}s | Reintentos: {}",
             self.fallback_strategy.value,
             self.cache_valid_seconds,
             self.validation_retries,
@@ -260,10 +260,11 @@ class MarketDataManager:
             return aliases[normalized]
 
         logger.warning(
-            "Estrategia de fallback desconocida (%s). "
+            "Estrategia de fallback desconocida ({}). "
             "Se utilizará external->realtime->datafeed.",
             value,
         )
+
 
         return FallbackStrategy.EXTERNAL_TO_REALTIME_TO_DATAFEED
 
@@ -585,7 +586,7 @@ class MarketDataManager:
         incorrecta debe rechazarse, nunca convertirse en precios válidos.
         """
         logger.warning(
-            "%s: reparación automática deshabilitada por seguridad.",
+            "{}: reparación automática deshabilitada por seguridad.",
             symbol,
         )
         return None
