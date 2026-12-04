@@ -1,4 +1,9 @@
-"""Fuente única de verdad del estado operativo de HRM."""
+"""Fuente única de verdad del estado operativo de HRM.
+
+El ciclo de vida (STOPPED, STARTING, RUNNING, PAUSED, STOPPING, ERROR) lo decide
+``MaquinaEstadosRuntime``; este coordinador la expone junto con los datos
+compartidos (mercado, cartera, L3) que consumen el resto de capas.
+"""
 from __future__ import annotations
 
 import logging
@@ -6,24 +11,13 @@ import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
+
+from system.difusor_cambios_estado import Observador
+from system.estados_runtime import SALUD_POR_ESTADO, EstadoRuntime
+from system.maquina_estados_runtime import MaquinaEstadosRuntime
 
 logger = logging.getLogger(__name__)
-
-ESTADOS_RUNTIME = {"STOPPED", "STARTING", "RUNNING", "DEGRADED", "STOPPING", "FAILED"}
-TRANSICIONES_VALIDAS = {
-    "STOPPED": {"STARTING"},
-    "STARTING": {"RUNNING", "DEGRADED", "STOPPING", "FAILED"},
-    "RUNNING": {"DEGRADED", "STOPPING", "FAILED"},
-    "DEGRADED": {"RUNNING", "STOPPING", "FAILED"},
-    "STOPPING": {"STOPPED", "FAILED"},
-    "FAILED": {"STARTING"},
-}
-
-
-def _ahora_iso() -> str:
-    """Devuelve fecha UTC con zona horaria."""
-    return datetime.now(timezone.utc).isoformat()
 
 
 @dataclass
@@ -53,12 +47,21 @@ class StateCoordinator:
         return cls()
 
     @classmethod
-    def reset_instance(cls) -> None:
-        """Restablece el singleton para aislar pruebas."""
-        with cls._instance_lock:
-            cls._instance = None
+    def reset_instance(cls, forzar: bool = False) -> bool:
+        """Restablece el singleton. Se rechaza con el runtime activo salvo ``forzar``.
 
-    def __init__(self, mode: str = "simulated") -> None:
+        Reiniciar el singleton con el runtime vivo crearía una segunda fuente de
+        verdad en STOPPED que contradiría al ciclo real.
+        """
+        with cls._instance_lock:
+            instancia = cls._instance
+            if instancia is not None and not forzar and instancia._runtime_activo():
+                logger.warning("reset_instance rechazado: el runtime está en %s", instancia.estado_runtime.value)
+                return False
+            cls._instance = None
+            return True
+
+    def __init__(self, mode: str = "simulated", reloj_monotonico: Callable[[], float] = time.monotonic) -> None:
         with self._instance_lock:
             if getattr(self, "_inicializado", False):
                 if mode:
@@ -67,7 +70,8 @@ class StateCoordinator:
             self.logger = logger
             self.mode = mode
             self._lock = threading.RLock()
-            self.system_state = SystemState(health_status="initializing")
+            self._maquina = MaquinaEstadosRuntime(reloj_monotonico)
+            self.system_state = SystemState(health_status=SALUD_POR_ESTADO[EstadoRuntime.STOPPED])
             self._market_data: Dict[str, Any] = {}
             self._portfolio_state: Dict[str, Any] = {}
             self._total_value = 0.0
@@ -76,138 +80,68 @@ class StateCoordinator:
                 "strategy_type": "initial", "timestamp": 0.0,
             }
             self._current_prices: Dict[str, float] = {}
-            self._runtime = {
-                "state": "STOPPED", "trading_active": False, "mode": mode,
-                "started_at": None, "started_monotonic": None,
-                "updated_at": _ahora_iso(),
-                "reason": "El runtime todavía no ha arrancado",
-                "component": "StateCoordinator", "cycle_count": 0,
-                "cycle_in_progress": False, "last_cycle_at": None,
-                "last_cycle_monotonic": None,
-                "last_error": None, "history": [],
-            }
             self._inicializado = True
 
-    # Ciclo de vida -----------------------------------------------------
+    # Ciclo de vida (delegado en la máquina de estados) -----------------
+    @property
+    def estado_runtime(self) -> EstadoRuntime:
+        return self._maquina.estado
+
+    def _runtime_activo(self) -> bool:
+        return self.estado_runtime not in (EstadoRuntime.STOPPED, EstadoRuntime.ERROR)
+
+    def suscribir_cambios_estado(self, observador: Observador) -> None:
+        self._maquina.suscribir(observador)
+
+    def desuscribir_cambios_estado(self, observador: Observador) -> None:
+        self._maquina.desuscribir(observador)
+
     def iniciar_arranque(self, motivo: str = "Solicitud de arranque", componente: str = "runtime") -> bool:
         """Adquiere el runtime de forma atómica; rechaza dobles arranques."""
-        with self._lock:
-            if self._runtime["state"] not in {"STOPPED", "FAILED"}:
-                self.logger.warning("Arranque rechazado: runtime en %s", self._runtime["state"])
-                return False
-            self._runtime.update(
-                cycle_count=0,
-                cycle_in_progress=False,
-                last_cycle_at=None,
-                last_cycle_monotonic=None,
-                last_error=None,
-                started_at=_ahora_iso(),
-                started_monotonic=time.monotonic(),
-            )
-            self._transicionar_locked("STARTING", motivo, componente)
-            return True
+        return self._maquina.solicitar_arranque(motivo, componente)
 
     def iniciar_ciclo(self, numero_ciclo: int, componente: str = "main") -> None:
         """Marca RUNNING al comenzar un ciclo real, nunca al abrir un WebSocket."""
-        with self._lock:
-            estado = self._runtime["state"]
-            if estado not in {"STARTING", "RUNNING", "DEGRADED"}:
-                raise RuntimeError(f"No se puede iniciar un ciclo con runtime en {estado}")
-            if estado != "RUNNING":
-                self._transicionar_locked("RUNNING", f"Comienza el ciclo operativo {numero_ciclo}", componente)
-            else:
-                self._registrar_evento_locked(estado, f"Comienza el ciclo operativo {numero_ciclo}", componente)
-            self._runtime["cycle_count"] = max(self._runtime["cycle_count"], int(numero_ciclo) - 1)
-            self._runtime["cycle_in_progress"] = True
+        self._maquina.iniciar_ciclo(numero_ciclo, componente)
 
     def registrar_ciclo_completado(self, numero_ciclo: int, componente: str = "main") -> None:
-        """Registra el cierre correcto de un ciclo."""
-        with self._lock:
-            if self._runtime["state"] not in {"RUNNING", "DEGRADED"}:
-                raise RuntimeError("No se puede completar un ciclo con runtime inactivo")
-            self._runtime.update(
-                cycle_count=int(numero_ciclo),
-                cycle_in_progress=False,
-                last_cycle_at=_ahora_iso(),
-                last_cycle_monotonic=time.monotonic(),
-            )
-            if self._runtime["state"] == "DEGRADED":
-                self._transicionar_locked("RUNNING", f"Ciclo {numero_ciclo} completado; recuperación confirmada", componente)
-            else:
-                self._registrar_evento_locked("RUNNING", f"Ciclo {numero_ciclo} completado", componente)
+        self._maquina.completar_ciclo(numero_ciclo, componente)
+
+    def omitir_ciclo(self, numero_ciclo: int, motivo: str) -> bool:
+        return self._maquina.omitir_ciclo(numero_ciclo, motivo)
 
     def registrar_error_ciclo(self, error: BaseException, numero_ciclo: int, componente: str = "main") -> None:
-        """Marca DEGRADED ante un fallo recuperable de ciclo."""
-        with self._lock:
-            self._runtime.update(cycle_in_progress=False, last_error=str(error))
-            if self._runtime["state"] in {"STARTING", "RUNNING"}:
-                self._transicionar_locked("DEGRADED", f"Error en ciclo {numero_ciclo}: {error}", componente)
-            else:
-                self._registrar_evento_locked(self._runtime["state"], f"Error en ciclo {numero_ciclo}: {error}", componente)
+        self._maquina.registrar_error_ciclo(error, numero_ciclo, componente)
 
-    def iniciar_parada(self, motivo: str = "Parada solicitada", componente: str = "runtime") -> None:
+    def pausar(self, motivo: str = "Pausa solicitada", componente: str = "runtime") -> bool:
+        return self._maquina.pausar(motivo, componente)
+
+    def reanudar(self, motivo: str = "Reanudación solicitada", componente: str = "runtime") -> bool:
+        return self._maquina.reanudar(motivo, componente)
+
+    def esta_pausado(self) -> bool:
+        return self._maquina.esta_pausado()
+
+    def debe_detenerse(self) -> bool:
+        return self._maquina.debe_detenerse()
+
+    def iniciar_parada(self, motivo: str = "Parada solicitada", componente: str = "runtime") -> bool:
         """Bloquea nuevos ciclos y comienza el apagado ordenado."""
-        with self._lock:
-            estado = self._runtime["state"]
-            if estado in {"STOPPED", "STOPPING", "FAILED"}:
-                return
-            self._runtime["cycle_in_progress"] = False
-            self._transicionar_locked("STOPPING", motivo, componente)
+        return self._maquina.solicitar_parada(motivo, componente)
 
     def finalizar_parada(self, motivo: str = "Apagado completado", componente: str = "runtime") -> None:
         """Confirma STOPPED solo después de limpiar componentes."""
-        with self._lock:
-            estado = self._runtime["state"]
-            if estado in {"STOPPED", "FAILED"}:
-                return
-            if estado != "STOPPING":
-                self._transicionar_locked("STOPPING", "Iniciando apagado ordenado", componente)
-            self._transicionar_locked("STOPPED", motivo, componente)
-            self._runtime.update(
-                cycle_in_progress=False,
-                started_at=None,
-                started_monotonic=None,
-                last_cycle_monotonic=None,
-            )
+        self._maquina.completar_parada(motivo, componente)
 
     def registrar_fallo(self, error: BaseException, componente: str = "runtime") -> None:
-        """Publica FAILED ante fallos fatales."""
-        with self._lock:
-            self._runtime.update(last_error=str(error), cycle_in_progress=False)
-            if self._runtime["state"] != "FAILED":
-                self._transicionar_locked("FAILED", f"Fallo fatal: {error}", componente)
+        """Publica ERROR ante fallos fatales."""
+        self._maquina.registrar_fallo(error, componente)
 
     def obtener_estado_runtime(self) -> Dict[str, Any]:
-        """Devuelve una instantánea consistente del ciclo de vida."""
-        with self._lock:
-            estado = dict(self._runtime)
-            estado["history"] = [dict(item) for item in self._runtime["history"]]
-            estado["trading_active"] = estado["state"] == "RUNNING"
-            estado["mode"] = self.mode
-            return estado
-
-    def _transicionar_locked(self, nuevo: str, motivo: str, componente: str) -> None:
-        actual = self._runtime["state"]
-        if nuevo not in ESTADOS_RUNTIME:
-            raise ValueError(f"Estado runtime desconocido: {nuevo}")
-        if nuevo != actual and nuevo not in TRANSICIONES_VALIDAS[actual]:
-            raise RuntimeError(f"Transición no permitida: {actual} -> {nuevo}")
-        self._runtime["state"] = nuevo
-        self._runtime["trading_active"] = nuevo == "RUNNING"
-        self.system_state.health_status = {
-            "STOPPED": "stopped", "STARTING": "initializing", "RUNNING": "healthy",
-            "DEGRADED": "degraded", "STOPPING": "stopping", "FAILED": "unhealthy",
-        }[nuevo]
-        self.system_state.is_ready = nuevo == "RUNNING"
-        self.system_state.timestamp = datetime.now(timezone.utc).timestamp()
-        self._registrar_evento_locked(nuevo, motivo, componente)
-
-    def _registrar_evento_locked(self, estado: str, motivo: str, componente: str) -> None:
-        evento = {"state": estado, "timestamp": _ahora_iso(), "reason": str(motivo), "component": str(componente)}
-        self._runtime.update(updated_at=evento["timestamp"], reason=evento["reason"], component=evento["component"])
-        self._runtime["history"].append(evento)
-        self._runtime["history"] = self._runtime["history"][-200:]
-        self.logger.info("Runtime state=%s component=%s reason=%s", estado, componente, motivo)
+        """Instantánea de solo lectura del ciclo de vida."""
+        estado = self._maquina.instantanea()
+        estado["mode"] = self.mode
+        return estado
 
     # Interfaz legacy ---------------------------------------------------
     def update_state(self, component_name: Any, status: Optional[str] = None, data: Optional[Dict[str, Any]] = None) -> None:
@@ -216,7 +150,6 @@ class StateCoordinator:
             if isinstance(component_name, dict) and status is None:
                 for clave, valor in component_name.items():
                     setattr(self, f"_{clave}", valor)
-                self.system_state.timestamp = datetime.now(timezone.utc).timestamp()
                 return
             if not isinstance(component_name, str) or not status:
                 raise ValueError("Se requiere componente y estado")
@@ -226,11 +159,16 @@ class StateCoordinator:
             }
 
     def get_system_state(self) -> SystemState:
-        """Devuelve una copia del estado general."""
+        """Copia del estado general; salud y disponibilidad salen del ciclo de vida real."""
+        estado = self.estado_runtime
         with self._lock:
-            return SystemState(self.system_state.is_ready, self.system_state.health_status,
+            return SystemState(estado is EstadoRuntime.RUNNING, SALUD_POR_ESTADO[estado],
                                dict(self.system_state.components), list(self.system_state.errors),
-                               self.system_state.timestamp)
+                               self._marca_tiempo_estado())
+
+    def _marca_tiempo_estado(self) -> float:
+        actualizado = self._maquina.instantanea()["updated_at"]
+        return datetime.fromisoformat(actualizado).timestamp()
 
     def get_state(self, state_name: str) -> Any:
         """Mantiene la interfaz current consumida por L3 y portfolio."""
@@ -268,13 +206,11 @@ class StateCoordinator:
                 self._l3_output = l3_output
 
     def is_healthy(self) -> bool:
-        return self.system_state.health_status == "healthy"
+        return self.estado_runtime is EstadoRuntime.RUNNING
 
     def mark_ready(self) -> None:
-        """Compatibilidad legacy sin modificar el ciclo de vida del runtime."""
-        self.system_state.is_ready = True
-        self.system_state.health_status = "healthy"
-        self.system_state.timestamp = datetime.now(timezone.utc).timestamp()
+        """Compatibilidad legacy: no publica estado; RUNNING solo lo decide un ciclo real."""
+        self.logger.warning("mark_ready() ignorado: el estado lo determina el ciclo de vida del runtime")
 
     def record_error(self, error_msg: str) -> None:
         with self._lock:

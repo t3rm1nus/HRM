@@ -26,7 +26,7 @@ const CANTIDAD_TRADES_SIMULADOS = 20;
 const INTERVALO_EVENTOS_SIMULADOS_MS = 5000;
 
 // Respuestas dinámicas según el modo
-const getStatusRespuesta = (): { status: 'paused' | 'running'; trading_active: boolean; cycle_count: number; uptime: string; mode: 'paper' | 'live' | 'unknown' } => {
+const getStatusRespuesta = (): { status: 'stopped' | 'starting' | 'running' | 'paused' | 'stopping' | 'error'; trading_active: boolean; cycle_count: number; uptime: string; mode: 'paper' | 'live' | 'unknown' } => {
   const esLive = estadoModoActual === 'live';
   const esTestnet = estadoModoActual === 'testnet';
   const esPapel = estadoModoActual === 'papel';

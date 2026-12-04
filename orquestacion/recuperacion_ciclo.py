@@ -39,8 +39,11 @@ async def manejar_error_de_ciclo(runtime: Runtime, error: Exception, ciclo_id: i
     logger.error(f"❌ Cycle {ciclo_id} error: {error}")
     servicio_estado_vivo.registrar_error_ciclo(ciclo_id, error)
     try:
-        return await aplicar_recuperacion(runtime, error, ciclo_id)
+        continuar = await aplicar_recuperacion(runtime, error, ciclo_id)
     except Exception as error_recuperacion:
         logger.error(f"❌ Recovery failed: {error_recuperacion}")
         await asyncio.sleep(SEGUNDOS_ESPERA_ERROR)
         return True
+    if not continuar:
+        servicio_estado_vivo.registrar_fallo(error)
+    return continuar

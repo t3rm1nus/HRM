@@ -29,7 +29,7 @@ export const esquemaHealthCheck = z.object({
   version: z.string(),
 });
 export const esquemaStatus = z.object({
-  status: z.enum(['running', 'paused']),
+  status: z.enum(['stopped', 'starting', 'running', 'paused', 'stopping', 'error']),
   trading_active: z.boolean(),
   cycle_count: z.number().int().nonnegative(),
   uptime: z.string(),

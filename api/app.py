@@ -43,7 +43,7 @@ app.include_router(router_modo_sesion)
 app.include_router(router_mercado)
 
 class StatusResponse(BaseModel):
-    status: str = Field(default="pending", description="Estado del sistema")
+    status: str = Field(default="stopped", description="Estado del ciclo de vida en minúsculas: stopped, starting, running, paused, stopping, error")
     trading_active: bool = Field(default=False, description="Modo trading activo")
     cycle_count: int = Field(default=0, description="Contador de ciclos")
     uptime: str = Field(default="no disponible", description="Tiempo de actividad")
@@ -53,6 +53,7 @@ class StatusResponse(BaseModel):
     component: str = Field(default="", description="Componente que registró el cambio")
     updated_at: str = Field(default="", description="Fecha UTC del último cambio")
     last_error: str | None = Field(default=None, description="Último error del runtime")
+    recoverable: bool = Field(default=True, description="En ERROR: si el bucle puede recuperarse solo")
 
 class PortfolioResponse(BaseModel):
     btc_balance: float = Field(default=0.0, description="Balance BTC")

@@ -7,7 +7,7 @@ export interface HealthCheckRespuesta {
 }
 
 export interface StatusRespuesta {
-  status: 'running' | 'paused';
+  status: 'stopped' | 'starting' | 'running' | 'paused' | 'stopping' | 'error';
   trading_active: boolean;
   cycle_count: number;
   uptime: string;

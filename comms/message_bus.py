@@ -4,7 +4,7 @@
 import asyncio
 import logging
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Dict, List, Coroutine
+from typing import Any, Awaitable, Callable, Dict, List, Coroutine, Set
 
 from core.logging import logger
 
@@ -26,6 +26,7 @@ class MessageBus:
     def __init__(self):
         self._subscribers: Dict[str, List[Callable[[Message], Awaitable[None]]]] = {}
         self._lock = asyncio.Lock()
+        self._tareas_pendientes: Set["asyncio.Task[None]"] = set()
 
     async def subscribe(self, topic: str, handler: Callable[[Message], Coroutine[Any, Any, None]]):
         """Suscribir un handler asíncrono a un tópico."""
@@ -47,9 +48,33 @@ class MessageBus:
         logger.debug(f"[MessageBus] Publishing to topic={message.topic} subscribers={len(handlers)}")
         for handler in handlers:
             try:
-                asyncio.create_task(handler(message))
+                self._lanzar_handler(handler, message)
             except Exception as e:
                 logger.exception(f"[MessageBus] Error publishing to {handler}: {e}")
+
+    def _lanzar_handler(self, handler: Callable, message: Message) -> None:
+        """Lanza el handler conservando una referencia para poder esperarlo al apagar."""
+        tarea = asyncio.create_task(handler(message))
+        self._tareas_pendientes.add(tarea)
+        tarea.add_done_callback(self._tareas_pendientes.discard)
+
+    @property
+    def handlers_pendientes(self) -> int:
+        return len(self._tareas_pendientes)
+
+    async def esperar_pendientes(self, timeout: float = 5.0) -> int:
+        """Espera a los handlers en vuelo; cancela los que excedan el plazo.
+
+        Devuelve cuántos tuvieron que cancelarse.
+        """
+        pendientes = tuple(self._tareas_pendientes)
+        if not pendientes:
+            return 0
+        _, restantes = await asyncio.wait(pendientes, timeout=timeout)
+        for tarea in restantes:
+            tarea.cancel()
+        await asyncio.gather(*restantes, return_exceptions=True)
+        return len(restantes)
 
     async def unsubscribe(self, topic: str, handler: Callable):
         """Desuscribir un handler de un tópico."""

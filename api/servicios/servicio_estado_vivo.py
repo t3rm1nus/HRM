@@ -73,8 +73,22 @@ class ServicioEstadoVivo:
         """Marca RUNNING solo al comenzar un ciclo real."""
         self._obtener_coordinador().iniciar_ciclo(numero_ciclo, "main")
 
+    def registrar_ciclo_omitido(self, numero_ciclo: int, motivo: str) -> bool:
+        """Cierra un ciclo que no hizo trabajo (p. ej. sin datos de mercado)."""
+        return self._obtener_coordinador().omitir_ciclo(numero_ciclo, motivo)
+
+    def cerrar_ciclo_pendiente(self, numero_ciclo: int) -> None:
+        """Garantiza que ningún ciclo quede abierto, sea cual sea su desenlace."""
+        self.registrar_ciclo_omitido(numero_ciclo, "El ciclo terminó sin registrar resultado")
+
+    def esta_pausado(self) -> bool:
+        return self._obtener_coordinador().esta_pausado()
+
+    def runtime_debe_detenerse(self) -> bool:
+        return self._obtener_coordinador().debe_detenerse()
+
     def registrar_parada(self) -> None:
-        """Publica STOPPING antes de cerrar recursos."""
+        """Publica STOPPING antes de cerrar recursos (no-op si ya se solicitó)."""
         self._obtener_coordinador().iniciar_parada("Parada ordenada del runtime", "main")
 
     def confirmar_parada(self) -> None:
@@ -91,7 +105,10 @@ class ServicioEstadoVivo:
         self._obtener_coordinador().registrar_ciclo_completado(numero_ciclo, "main")
 
     def bucle_activo(self) -> bool:
-        estado = self._obtener_coordinador().obtener_estado_runtime()
+        return self._ciclo_reciente(self._obtener_coordinador().obtener_estado_runtime())
+
+    def _ciclo_reciente(self, estado: dict[str, Any]) -> bool:
+        """Solo hay trading activo con RUNNING y un ciclo en curso o completado hace poco."""
         if estado["state"] != "RUNNING":
             return False
         if estado["cycle_in_progress"]:
@@ -103,14 +120,12 @@ class ServicioEstadoVivo:
 
     def obtener_estado_sistema(self) -> dict[str, Any]:
         estado = self._obtener_coordinador().obtener_estado_runtime()
-        activo = self.bucle_activo()
-        publico = {"STOPPED": "paused", "STARTING": "starting", "RUNNING": "running" if activo else "paused",
-                   "DEGRADED": "degraded", "STOPPING": "stopping", "FAILED": "failed"}.get(estado["state"], "paused")
-        return {"status": publico, "trading_active": activo, "cycle_count": estado["cycle_count"],
-                "uptime": self._calcular_uptime(), "mode": normalizar_modo(estado["mode"]),
+        activo = self._ciclo_reciente(estado)
+        return {"status": estado["state"].lower(), "trading_active": activo, "cycle_count": estado["cycle_count"],
+                "uptime": self._calcular_uptime(estado), "mode": normalizar_modo(estado["mode"]),
                 "runtime_state": estado["state"], "reason": estado["reason"],
                 "component": estado["component"], "updated_at": estado["updated_at"],
-                "last_error": estado["last_error"]}
+                "last_error": estado["last_error"], "recoverable": estado["recoverable"]}
 
     def obtener_resumen_cartera(self) -> Optional[dict[str, float]]:
         if self._cartera is None:
@@ -132,8 +147,8 @@ class ServicioEstadoVivo:
         except Exception:
             registro.exception("No se pudo notificar el ciclo %s por WebSocket", numero_ciclo)
 
-    def _calcular_uptime(self) -> str:
-        inicio = self._obtener_coordinador().obtener_estado_runtime().get("started_monotonic")
+    def _calcular_uptime(self, estado: dict[str, Any]) -> str:
+        inicio = estado.get("started_monotonic")
         if inicio is None:
             return "no disponible"
         return formatear_duracion(self._reloj() - inicio)

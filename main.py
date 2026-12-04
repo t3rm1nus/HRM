@@ -26,7 +26,9 @@ from core.logging import logger
 from orquestacion.apagado import (
     apagar_runtime,
     guardar_cartera_al_interrumpir,
+    registrar_arranque_abortado,
     registrar_fallo_fatal,
+    registrar_interrupcion_del_usuario,
 )
 from orquestacion.arranque import preparar_runtime
 from orquestacion.bucle_principal import ejecutar_bucle_principal
@@ -36,22 +38,36 @@ from orquestacion.coordinacion_estado import (
     preparar_perfil_sesion,
 )
 from orquestacion.modelos import EstadoEjecucion
+from orquestacion.servicios_ciclo_vida import (
+    detener_servicios_ciclo_vida,
+    iniciar_servicios_ciclo_vida,
+)
 from orquestacion.servidor_uvicorn import ServidorUvicornHRM
 from orquestacion.seguridad_modo import aplicar_politica_modo_live, determinar_modo_operacion
 from system.shutdown_manager import registrar_tarea_protegida
 
 
+async def rechazar_arranque(ejecucion: EstadoEjecucion) -> None:
+    """Un arranque rechazado no toca el runtime existente ni deja servicios sueltos."""
+    ejecucion.arranque_rechazado = True
+    await detener_servicios_ciclo_vida(ejecucion.servicios)
+    ejecucion.servicios = None
+
+
 async def ejecutar_runtime(evento_apagado: asyncio.Event, ejecucion: EstadoEjecucion) -> None:
     logger.info("Se conserva el estado persistente; limpieza manual bajo demanda.")
     logger.info("🚀 Starting HRM system")
+    ejecucion.evento_apagado = evento_apagado
     modo = determinar_modo_operacion()
-    preparar_perfil_sesion(modo)
     ejecucion.coordinador = crear_coordinador_estado(modo)
-    if not adquirir_runtime(ejecucion.coordinador):
-        ejecucion.arranque_rechazado = True
+    ejecucion.servicios = await iniciar_servicios_ciclo_vida(ejecucion.coordinador, evento_apagado)
+    if not adquirir_runtime(ejecucion.coordinador, ejecucion):
+        await rechazar_arranque(ejecucion)
         return
+    preparar_perfil_sesion(modo)
     ejecucion.runtime = await preparar_runtime(ejecucion.coordinador, modo)
     if ejecucion.runtime is None:
+        registrar_arranque_abortado(ejecucion, "Arranque abortado: no hay datos de mercado")
         logger.info("👋 HRM System shutdown complete (fail fast)")
         return
     await ejecutar_bucle_principal(ejecucion.runtime, evento_apagado)
@@ -65,7 +81,11 @@ async def main(shutdown_event: Optional[asyncio.Event] = None) -> None:
     try:
         await ejecutar_runtime(evento_apagado, ejecucion)
     except KeyboardInterrupt:
+        registrar_interrupcion_del_usuario(ejecucion, "Interrupción del usuario (Ctrl+C)")
         guardar_cartera_al_interrumpir(ejecucion)
+    except asyncio.CancelledError:
+        registrar_interrupcion_del_usuario(ejecucion, "Cancelación del runtime (señal o Ctrl+C)")
+        raise
     except Exception as error:
         registrar_fallo_fatal(error, ejecucion)
     finally:

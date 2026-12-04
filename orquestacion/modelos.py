@@ -49,6 +49,9 @@ class EstadoEjecucion:
     coordinador: Optional[Any] = None
     runtime: Optional[Runtime] = None
     arranque_rechazado: bool = False
+    evento_apagado: Optional[Any] = None
+    servicios: Optional[Any] = None
+    bloqueo: Optional[Any] = None
 
 
 @dataclass
